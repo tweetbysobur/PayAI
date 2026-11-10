@@ -197,6 +197,8 @@ body {
 /* The Monad mark is drawn in its own purple, which vanishes on this card;
    use its white form here. */
 .surface-purple path[fill="#6E54FF"] { fill: #fff; }
+/* …except on a white chip inside it, where the mark keeps its own colour. */
+.surface-purple .logo-true path[fill="#6E54FF"] { fill: #6E54FF; }
 
 /* Headings get tighter tracking for a sharper, more premium set. */
 h1, h2, h3 { letter-spacing: -0.02em; }

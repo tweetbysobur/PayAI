@@ -687,7 +687,7 @@ export function BulkPaymentCreator({ open, seed, onClose, onCreated }: { open: b
                         { label: "Timezone", value: timezone },
                       ].map((r) => (
                         <div key={r.label} className="rounded-lg border border-border bg-gradient-to-b from-primary/[0.05] to-transparent px-3.5 py-2.5">
-                          <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{r.label}</p>
+                          <p className="text-xs text-muted-foreground">{r.label}</p>
                           <p className="mt-0.5 truncate text-sm font-semibold text-foreground">{r.value}</p>
                         </div>
                       ))}

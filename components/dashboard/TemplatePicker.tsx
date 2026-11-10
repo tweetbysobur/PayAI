@@ -138,7 +138,7 @@ export function TemplatePicker({ open, onClose, onSelect, onSelectBulk }: {
                 <div className="space-y-6">
                   {TEMPLATE_CATEGORIES.filter((c) => grouped.has(c.id)).map((c) => (
                     <div key={c.id}>
-                      <p className="mb-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground/70">{c.emoji} {c.label}</p>
+                      <p className="mb-2.5 text-xs font-medium text-muted-foreground">{c.emoji} {c.label}</p>
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {grouped.get(c.id)!.map((t) => {
                           const status = workflowStatus(t);
