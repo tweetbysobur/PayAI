@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui";
+import { LINK_PAID_EVENT } from "@/components/PayLinkStatus";
+import { REVIEW_PRIMARY, StatusText, TxLink } from "@/components/receipt/ReceiptKit";
 import {
   MONAD_CHAIN_ID_HEX,
   MONAD_CHAIN_NAME,
@@ -98,6 +99,7 @@ export function PayWithWallet({ linkId, amount, recipient }: { linkId: string; a
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || "Could not verify the payment.");
       setPhase("paid");
+      window.dispatchEvent(new Event(LINK_PAID_EVENT));
     } catch (e) {
       setPhase("error");
       setError(e instanceof Error ? e.message : "Payment failed.");
@@ -105,7 +107,12 @@ export function PayWithWallet({ linkId, amount, recipient }: { linkId: string; a
   }
 
   if (phase === "paid") {
-    return <p className="text-center text-sm text-success">✓ Payment confirmed on-chain.</p>;
+    return (
+      <div className="border-t border-border pt-4">
+        <StatusText tone="success">Confirmed onchain</StatusText>
+        {txHash && <p className="mt-1.5"><TxLink hash={txHash} href={`${MONAD_EXPLORER}/tx/${txHash}`} /></p>}
+      </div>
+    );
   }
 
   const label: Record<Phase, string> = {
@@ -122,20 +129,18 @@ export function PayWithWallet({ linkId, amount, recipient }: { linkId: string; a
 
   return (
     <div>
-      <Button onClick={pay} disabled={busy} className="w-full justify-center">
+      <button onClick={pay} disabled={busy} className={REVIEW_PRIMARY}>
         {label[phase]}
-      </Button>
+      </button>
       {account && (
-        <p className="mt-2 text-center text-xs text-muted-foreground">
-          Connected: {account.slice(0, 6)}…{account.slice(-4)}
+        <p className="mt-3 text-center font-mono text-xs text-muted-foreground">
+          From {account.slice(0, 6)}…{account.slice(-4)}
         </p>
       )}
       {txHash && (
-        <a href={`${MONAD_EXPLORER}/tx/${txHash}`} target="_blank" rel="noreferrer" className="mt-1 block text-center text-xs text-primary-ink hover:underline">
-          View transaction ↗
-        </a>
+        <p className="mt-1 text-center"><TxLink hash={txHash} href={`${MONAD_EXPLORER}/tx/${txHash}`} /></p>
       )}
-      {error && <p className="mt-2 text-center text-xs text-danger">{error}</p>}
+      {error && <p className="mt-3 text-center text-[13px] text-danger">{error}</p>}
     </div>
   );
 }
