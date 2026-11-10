@@ -203,7 +203,8 @@ export function forwarderPaymentsEnabled(): boolean {
  * like the forwarder): MONAD_MAINNET_ROOM_ESCROW must hold the address of a
  * REVIEWED, deployed and source-verified escrow, AND PAYAI_ROOM_ESCROW_ENABLED
  * must be "true". Either missing → escrow Rooms are unavailable everywhere in
- * the app (they are never simulated). As of 2026-10-09 no escrow is deployed.
+ * the app (they are never simulated). The deployed address is recorded in
+ * contracts/LIVE_CONTRACTS.md.
  */
 export function getRoomEscrow(): `0x${string}` | null {
   if (getNetwork() !== "mainnet" || process.env.PAYAI_ROOM_ESCROW_ENABLED !== "true") return null;

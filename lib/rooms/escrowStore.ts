@@ -104,7 +104,12 @@ export async function setEscrowPlan(id: string, wallet: string, kind: EscrowActi
 export async function logEscrowEvent(id: string, e: EscrowLogEntry): Promise<boolean> {
   const b = await roomsBackend();
   const owner = `${id}:${e.kind}:${a(e.actor)}`;
-  if (!(await b.setNx(`${P}tx:${a(e.txHash)}`, owner))) return (await b.get(`${P}tx:${a(e.txHash)}`)) === owner;
+  if (!(await b.setNx(`${P}tx:${a(e.txHash)}`, owner))) {
+    if ((await b.get(`${P}tx:${a(e.txHash)}`)) !== owner) return false;
+    // A retry. If the first attempt claimed the transaction but failed before
+    // writing the log entry, write it now; otherwise there is nothing to do.
+    if ((await readEscrowLog(id, 1000)).some((x) => x.txHash === a(e.txHash))) return true;
+  }
   await b.lpush(`${P}escrow-log:${id}`, JSON.stringify({ ...e, txHash: a(e.txHash), actor: a(e.actor) }));
   if (e.kind === "contributed") await b.lpush(`${P}by:${a(e.actor)}`, id);
   return true;

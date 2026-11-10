@@ -19,12 +19,11 @@
  * matched against the build's terms and wallet.
  *
  * Registered only when lib/monad/config.ts getRoomEscrow() returns an address
- * (mainnet + PAYAI_ROOM_ESCROW_ENABLED=true + MONAD_MAINNET_ROOM_ESCROW). As of
- * 2026-10-09 no escrow is deployed, so in every real environment this
- * protocol is absent and escrow Rooms are unavailable.
+ * (mainnet + PAYAI_ROOM_ESCROW_ENABLED=true + MONAD_MAINNET_ROOM_ESCROW). Without
+ * all three this protocol is absent and escrow Rooms are unavailable.
  *
  * Fees: contributions, refunds and cancellation carry NO PayAI fee. The
- * escrow takes its room's snapshotted feeBps (≤ 1%) once, out of the payout,
+ * escrow takes its room's snapshotted feeBps (≤ 0.5%) once, out of the payout,
  * on a successful claim. Every quote says so.
  *
  * Server-side.
