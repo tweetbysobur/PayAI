@@ -7,9 +7,13 @@ import {
   Plus, ShieldCheck, X, Search, Users, Vault, LifeBuoy,
 } from "lucide-react";
 import { encodeFunctionData, type Hex } from "viem";
-import { Badge, Button, Input, SkeletonRows } from "@/components/ui";
+import { Button, Input, SkeletonRows } from "@/components/ui";
 import { TokenLogo } from "@/components/TokenLogo";
-import { PageHeader, SectionHeader, EmptyState as PEmptyState } from "@/components/dashboard/primitives";
+import { PageHeader, SectionHeader, StatusIndicator, EmptyState as PEmptyState } from "@/components/dashboard/primitives";
+import { STOPPED_LABEL } from "@/lib/hooks/stoppedPayments";
+
+/** A run's recorded outcome, in words. */
+const RUN_LABEL: Record<string, string> = { executed: "Sent", partial: "Partly sent", needs_review: STOPPED_LABEL, blocked: "Blocked", refused: "Declined", error: "Failed" };
 import { AskEntry } from "@/components/dashboard/AskEntry";
 import { useToast } from "@/components/Toast";
 import { useWalletService as useWallet } from "@/lib/wallet-service/WalletServiceContext";
@@ -600,20 +604,24 @@ export default function AutomationsPage() {
       )}
 
       {!wallet.address ? (
-        <div className="rounded-xl surface-purple px-4">
+        <div className="border-y border-border">
           <PEmptyState title="Connect your wallet" hint="Automations belong to your wallet. Connect it to see and manage yours." action={{ label: "Connect", href: "/auth" }} />
         </div>
       ) : loading ? (
-        <div className="rounded-xl surface-purple px-4 py-4"><SkeletonRows rows={4} /></div>
+        <div className="border-y border-border py-4"><SkeletonRows rows={4} /></div>
+      ) : automations.length === 0 && runs.length === 0 ? (
+        /* Nothing at all yet: say it once, not once per section. */
+        <div className="border-y border-border">
+          <PEmptyState title="No automations yet." hint="Describe one above and PayAI will set it up for your approval. Scheduled runs and their receipts show up here." />
+        </div>
       ) : (
         <>
           {/* What is scheduled to happen. */}
+          {upcoming.length > 0 && (
           <section aria-labelledby="coming-up">
             <SectionHeader id="coming-up" title="Coming up" />
             <div className="rounded-xl surface-purple px-4">
-              {upcoming.length === 0 ? (
-                <PEmptyState compact title="No upcoming actions." hint="Scheduled and recurring runs show up here." />
-              ) : (
+              {(
                 <ul className="divide-y divide-border">
                   {upcoming.map((a) => (
                     <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
@@ -625,13 +633,14 @@ export default function AutomationsPage() {
               )}
             </div>
           </section>
+          )}
 
           {/* Everything PayAI runs on a schedule for this wallet. */}
           <section aria-labelledby="running">
-            <SectionHeader id="running" title="Running" right={<span className="text-xs text-muted-foreground">{active.length}</span>} />
+            <SectionHeader id="running" title="Running" right={active.length > 0 ? <span className="text-xs tabular-nums text-muted-foreground">{active.length}</span> : undefined} />
             {active.length === 0 ? (
-              <div className="rounded-xl surface-purple px-4">
-                <PEmptyState title="No automations yet." hint="Describe one above and PayAI will set it up for your approval." />
+              <div className="border-y border-border">
+                <PEmptyState compact title="Nothing is running." hint="Describe an automation above and PayAI will set it up for your approval." />
               </div>
             ) : (
               <ul className="space-y-2">
@@ -687,11 +696,9 @@ export default function AutomationsPage() {
           {/* What happened. */}
           <section aria-labelledby="automation-activity">
             <SectionHeader id="automation-activity" title="What happened" right={runs.length > 0 ? <span className="text-xs text-muted-foreground">{runs.length} run{runs.length === 1 ? "" : "s"}</span> : undefined} />
-            <div className="rounded-xl surface-purple px-4 py-1">
-              {runs.length === 0
-                ? <PEmptyState compact title="No activity yet." hint="Every run — sent, blocked or failed — appears here with its onchain receipt." />
-                : <div className="py-3"><ActivityFeed runs={runs} /></div>}
-            </div>
+            {runs.length === 0
+              ? <div className="border-y border-border"><PEmptyState compact title="No runs yet." hint="Every run appears here with its onchain receipt, whether it was sent, blocked or failed." /></div>
+              : <div className="rounded-xl surface-purple px-4 py-4"><ActivityFeed runs={runs} /></div>}
           </section>
         </>
       )}
@@ -760,7 +767,7 @@ function AutomationTimeline({ a }: { a: Automation }) {
 
 
 function AnalyticsTile({ label, value }: { label: string; value: ReactNode }) {
-  return <div className="rounded-xl surface-purple p-4"><p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-1.5 text-lg font-semibold tracking-tight text-foreground">{value}</p></div>;
+  return <div className="rounded-xl surface-purple p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1.5 text-lg font-semibold tracking-tight text-foreground">{value}</p></div>;
 }
 
 /** One unified, chronological activity feed — every run across every
@@ -874,7 +881,7 @@ function AutomationDetail({ automation, onClose }: { automation: Automation | nu
             ]} />
             {a.fundingMode === "reserved" && !!a.refundHistory?.length && (
               <div>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Refund History</p>
+                <p className="mb-2 text-sm font-medium text-foreground">Refund history</p>
                 <div className="space-y-2">
                   {a.refundHistory.map((r, i) => (
                     <div key={i} className="rounded-lg border border-border bg-input/40 p-3 text-xs">
@@ -894,7 +901,7 @@ function AutomationDetail({ automation, onClose }: { automation: Automation | nu
               </div>
             )}
             <div>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Timeline</p>
+              <p className="mb-2 text-sm font-medium text-foreground">Timeline</p>
               <AutomationTimeline a={a} />
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -914,7 +921,7 @@ function AutomationDetail({ automation, onClose }: { automation: Automation | nu
               </div>
             )}
             <div>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Execution history</p>
+              <p className="mb-2 text-sm font-medium text-foreground">Execution history</p>
               {a.runs.length ? <ActivityFeed runs={a.runs.map((run) => ({ ...run, automation: a }))} /> : <p className="text-sm text-muted-foreground">No executions yet.</p>}
             </div>
             {!isBulk && a.runs.length > 0 && (
@@ -947,7 +954,7 @@ function AutomationDetail({ automation, onClose }: { automation: Automation | nu
                         </td>
                         <td className="px-3 py-2">{run.gasFee != null ? `${run.gasFee.toFixed(4)} MON` : "—"}</td>
                         <td className="px-3 py-2">{run.durationMs != null ? `${(run.durationMs / 1000).toFixed(1)}s` : "—"}</td>
-                        <td className="px-3 py-2"><Badge tone={run.decision === "executed" ? "success" : run.decision === "needs_review" ? "warning" : "danger"}>{run.decision}</Badge></td>
+                        <td className="px-3 py-2"><StatusIndicator tone={run.decision === "executed" ? "success" : run.decision === "needs_review" ? "warning" : "danger"} label={RUN_LABEL[run.decision] ?? run.decision} /></td>
                         <td className="px-3 py-2 text-muted-foreground">{run.decision !== "executed" ? (run.detail ?? "—") : "—"}</td>
                       </tr>
                     ))}
@@ -957,7 +964,7 @@ function AutomationDetail({ automation, onClose }: { automation: Automation | nu
             )}
             {isBulk && (
               <div>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Execution logs (per recipient)</p>
+                <p className="mb-2 text-sm font-medium text-foreground">Execution logs (per recipient)</p>
                 {allRecipientResults.length ? (
                   <div className="overflow-x-auto rounded-lg border border-border">
                     <table className="w-full text-xs">
@@ -983,7 +990,7 @@ function AutomationDetail({ automation, onClose }: { automation: Automation | nu
                               ) : rr.txHash ? <span className="font-mono">{short(rr.txHash)}</span> : "—"}
                             </td>
                             <td className="px-3 py-2 text-muted-foreground">{rr.durationMs != null ? `${(rr.durationMs / 1000).toFixed(1)}s` : "—"}</td>
-                            <td className="px-3 py-2"><Badge tone={rr.decision === "executed" ? "success" : rr.decision === "needs_review" ? "warning" : "danger"}>{rr.decision}</Badge></td>
+                            <td className="px-3 py-2"><StatusIndicator tone={rr.decision === "executed" ? "success" : rr.decision === "needs_review" ? "warning" : "danger"} label={RUN_LABEL[rr.decision] ?? rr.decision} /></td>
                             <td className="px-3 py-2 text-muted-foreground">{rr.decision !== "executed" ? (rr.detail ?? "—") : "—"}</td>
                             <td className="px-3 py-2 text-muted-foreground">{new Date(rr.runAt).toLocaleString()}</td>
                           </tr>

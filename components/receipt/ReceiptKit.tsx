@@ -4,7 +4,7 @@
  * The one layout every approval review and receipt in PayAI uses — Send,
  * Ask PayAI's cards, plans and quotes — so they all read the same way:
  *
- *   eyebrow        what is happening ("You're sending", "Payment sent")
+ *   label          what is happening ("You're sending", "Payment sent")
  *   amount         large, with the token
  *   recipient      name, then the full address it resolves to
  *   rows           label left, value right; values wrap, never cut off
@@ -26,9 +26,9 @@ export const REVIEW_PRIMARY =
 export const REVIEW_SECONDARY =
   "inline-flex h-11 w-full items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 
-/** Small uppercase label above a section. */
+/** The plain label above a section. */
 export function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{children}</p>;
+  return <p className="text-[13px] text-muted-foreground">{children}</p>;
 }
 
 /** The headline amount. `amount` is a decimal string or number. */

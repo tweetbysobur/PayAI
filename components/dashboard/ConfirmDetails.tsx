@@ -3,6 +3,7 @@
 import { Fingerprint } from "lucide-react";
 import type { PendingConfirmation } from "@/lib/hooks/useAgentConsole";
 import type { WalletProviderKind } from "@/lib/wallet-service/types";
+import { MONAD_CHAIN_NAME } from "@/lib/monad/public";
 import { AmountHero, RecipientBlock, ReceiptRow, ReceiptRows, ReceiptTotal } from "@/components/receipt/ReceiptKit";
 
 /**
@@ -28,16 +29,17 @@ export function ConfirmDetails({
 
   return (
     <>
-      <div className="rounded-xl surface-purple px-4 pb-3 pt-4">
-        <AmountHero eyebrow="You're sending" amount={pending.amount} token={pending.token} />
+      <div>
+        <AmountHero amount={pending.amount} token={pending.token} />
 
         <ReceiptRows className="mt-3 border-t border-border/70">
           <RecipientBlock
             domain={pending.domain}
             address={pending.recipient}
-            note={pending.domain ? "Resolved on-chain — this address is what gets paid." : undefined}
+            note={pending.domain ? "This is the address the name points to, and what gets paid." : undefined}
           />
           <ReceiptRow label="When">Now</ReceiptRow>
+          <ReceiptRow label="Network">{pending.network === "monad" ? MONAD_CHAIN_NAME : pending.network}</ReceiptRow>
           <ReceiptRow label="Signed with">{embedded ? "Your passkey" : "Your wallet"}</ReceiptRow>
           {fee && <ReceiptRow label={`PayAI fee (${fee.percent})`} value={`${fee.amount} ${fee.token}`} />}
           <ReceiptRow label="Network fee" muted>{embedded ? "Paid in MON" : "Shown in your wallet"}</ReceiptRow>
@@ -51,8 +53,8 @@ export function ConfirmDetails({
       </div>
 
       {embedded && (
-        <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-          <Fingerprint size={14} className="mt-px shrink-0 text-primary-ink" aria-hidden />
+        <p className="mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-muted-foreground">
+          <Fingerprint size={14} className="mt-0.5 shrink-0" aria-hidden />
           Confirming asks for your passkey. Nothing can be signed without it.
         </p>
       )}
