@@ -18,6 +18,9 @@ const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a
 const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2).toLowerCase()}`;
 
 let blockTimestampSec = 0n;
+// What the paying transaction's calldata is. The route only accepts one that
+// carries the invoice's own tag (lib/monad/invoiceTag.ts).
+let txInput: string | ((hash: string) => string) = "0x";
 vi.mock("viem", async (orig) => {
   const actual = await orig<typeof import("viem")>();
   return {
@@ -34,6 +37,7 @@ vi.mock("viem", async (orig) => {
         }],
       }),
       getBlock: async () => ({ timestamp: blockTimestampSec }),
+      getTransaction: async ({ hash }: { hash: string }) => ({ input: typeof txInput === "function" ? txInput(hash) : txInput }),
     }),
   };
 });
@@ -51,9 +55,25 @@ describe("POST /api/links/[id]/confirm — transfer age", () => {
     else process.env.MONAD_NETWORK = savedNet;
   });
 
+  async function post(linkId: string, txHash: string) {
+    const { POST } = await import("@/app/api/links/[id]/confirm/route");
+    return POST(
+      new NextRequest(`https://usepayai.xyz/api/links/${linkId}/confirm`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ txHash }),
+      }),
+      { params: Promise.resolve({ id: linkId }) },
+    );
+  }
+  async function newLink() {
+    const { createLink } = await import("@/lib/platform/store");
+    return createLink("demo", { amount: 12, token: "USDC", recipient: CREATOR, sender: CREATOR });
+  }
+
   async function confirm(txHash: string) {
     const { createLink } = await import("@/lib/platform/store");
     const link = await createLink("demo", { amount: 12, token: "USDC", recipient: CREATOR, sender: CREATOR });
+    const { withInvoiceTag } = await import("@/lib/monad/invoiceTag");
+    txInput = withInvoiceTag("0xa9059cbb", link.id);
     const { POST } = await import("@/app/api/links/[id]/confirm/route");
     const res = await POST(
       new NextRequest(`https://usepayai.xyz/api/links/${link.id}/confirm`, {
@@ -78,5 +98,34 @@ describe("POST /api/links/[id]/confirm — transfer age", () => {
     const { res } = await confirm(`0x${"b2".repeat(32)}`);
     expect(res.status).toBe(200);
     expect((await res.json()).link.status).toBe("paid");
+  });
+  // Two customers each owe the same merchant an invoice. One pays. The other
+  // must not be able to present that payment as their own.
+  it("refuses a payment that was made for a different invoice, and leaves it usable for the right one", async () => {
+    blockTimestampSec = BigInt(Math.floor(Date.now() / 1000) + 5);
+    const { withInvoiceTag } = await import("@/lib/monad/invoiceTag");
+    const victim = await newLink();
+    const attacker = await newLink();
+    txInput = withInvoiceTag("0xa9059cbb", victim.id);
+    const hash = `0x${"c3".repeat(32)}`;
+
+    const stolen = await post(attacker.id, hash);
+    expect(stolen.status).toBe(409);
+    expect((await stolen.json()).error).toMatch(/not made for this invoice/);
+    const { getLinkGlobal } = await import("@/lib/platform/store");
+    expect((await getLinkGlobal(attacker.id))!.status).toBe("active");
+
+    const real = await post(victim.id, hash);
+    expect(real.status).toBe(200);
+    expect((await real.json()).link.status).toBe("paid");
+  });
+
+  it("refuses a plain transfer that carries no invoice tag", async () => {
+    blockTimestampSec = BigInt(Math.floor(Date.now() / 1000) + 5);
+    const link = await newLink();
+    txInput = "0xa9059cbb";
+    const res = await post(link.id, `0x${"d4".repeat(32)}`);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/not made for this invoice/);
   });
 });
