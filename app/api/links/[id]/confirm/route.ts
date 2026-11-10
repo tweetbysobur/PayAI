@@ -6,8 +6,9 @@ import { NextRequest, NextResponse } from "next/server";
  *
  * The client only reports a tx hash; this endpoint independently reads the
  * transaction receipt from the chain and checks the ERC20 Transfer log
- * (correct token, correct recipient, amount >= what's owed) before trusting
- * it — a client could otherwise claim any hash as proof of payment.
+ * (correct token, correct recipient, amount >= what's owed) and that the
+ * transaction carries this invoice's tag (lib/monad/invoiceTag.ts) before
+ * trusting it — a client could otherwise claim any hash as proof of payment.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { rateLimited } = await import("@/lib/platform/ratelimit");
@@ -88,6 +89,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!matched) {
     await releaseRequest(settleKey);
     return NextResponse.json({ ok: false, error: "Transaction does not match this invoice (wrong token, recipient, or amount)." }, { status: 409 });
+  }
+
+  // The payment must carry THIS invoice's tag. Without it, a transfer proves
+  // only that money reached the merchant, which is true for every invoice they
+  // have open: someone holding another invoice could present a stranger's
+  // payment as their own, and the real payer's invoice would stay unpaid.
+  const { hasInvoiceTag } = await import("@/lib/monad/invoiceTag");
+  let input: string | null;
+  try {
+    input = (await client.getTransaction({ hash: txHash as `0x${string}` })).input;
+  } catch {
+    await releaseRequest(settleKey);
+    return NextResponse.json({ ok: false, error: "Could not reach the Monad network to verify this transaction. Please retry." }, { status: 503 });
+  }
+  if (!hasInvoiceTag(input, id)) {
+    await releaseRequest(settleKey);
+    return NextResponse.json({ ok: false, error: "That transaction was not made for this invoice. Pay from this page so the payment is matched to it." }, { status: 409 });
   }
 
   // The transfer must have been made for this invoice, not before it existed.

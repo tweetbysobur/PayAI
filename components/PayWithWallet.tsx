@@ -70,11 +70,14 @@ export function PayWithWallet({ linkId, amount, recipient }: { linkId: string; a
 
       setPhase("sending");
       const { encodeFunctionData, parseUnits } = await import("viem");
-      const data = encodeFunctionData({
+      const { withInvoiceTag } = await import("@/lib/monad/invoiceTag");
+      // The invoice's tag rides on the transfer, so this payment can only
+      // ever settle this invoice (see lib/monad/invoiceTag.ts).
+      const data = withInvoiceTag(encodeFunctionData({
         abi: ERC20_TRANSFER_ABI,
         functionName: "transfer",
         args: [recipient, parseUnits(String(amount), MONAD_USDC_DECIMALS)],
-      });
+      }), linkId);
       const hash = (await eth.request({
         method: "eth_sendTransaction",
         params: [{ from, to: MONAD_USDC, data }],
