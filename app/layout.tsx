@@ -8,15 +8,21 @@ import { ToastProvider } from "@/components/Toast";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { THEME_SCRIPT } from "@/lib/theme";
 
-// Premium sans — self-hosted from app/fonts, so the build never depends on
-// reaching Google Fonts. Geometric, modern, sleek; a deliberate step up from
-// system-ui / generic Inter for a fintech-grade feel. Variable font: every
-// weight from one file.
-const jakarta = localFont({
-  src: "./fonts/PlusJakartaSans-Variable.woff2",
-  variable: "--font-jakarta",
+// The app's typeface: Inter for text, JetBrains Mono for addresses, hashes and
+// other code-like values (so a 0x address reads cleanly and aligns). Both are
+// self-hosted from app/fonts, so the build never depends on reaching Google
+// Fonts, and both are variable fonts: every weight from one file.
+const inter = localFont({
+  src: "./fonts/Inter-Variable.woff2",
+  variable: "--font-inter",
   display: "swap",
-  weight: "200 800",
+  weight: "100 900",
+});
+const jetbrainsMono = localFont({
+  src: "./fonts/JetBrainsMono-Variable.woff2",
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+  weight: "100 800",
 });
 
 // Reserved for specific headings that call for it (see `font-montserrat` in
@@ -69,7 +75,7 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: THEME_SCRIPT sets data-theme on <html> before
     // React hydrates, which React would otherwise report as a mismatch.
-    <html lang="en" className={`${jakarta.variable} ${montserrat.variable}`} data-theme="dark" suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} ${montserrat.variable}`} data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

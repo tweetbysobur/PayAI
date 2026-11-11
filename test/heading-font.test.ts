@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
  * /product's closing heading renders in Montserrat, uppercase. (The landing
  * page's did too until the landing redesign moved the whole page to one
  * typeface, Geist; that is checked at the bottom.) Originally both did, while the rest of the site keeps its
- * default Jakarta type. Per direct review feedback (a screenshot with the
+ * default Inter type. Per direct review feedback (a screenshot with the
  * heading circled), that styling applies regardless of the heading's own
  * copy — both have since been reworded independently ("Turn your intent into
  * on-chain actions." and "Describe it. Review it. Approve it."), so this
@@ -35,7 +35,7 @@ describe("Montserrat is loaded and opt-in only", () => {
 
   it("does not replace the site's default --font-sans", () => {
     // Retyping the whole site was never the ask — only these two headings.
-    expect(globalsCss).toMatch(/--font-sans:\s*var\(--font-jakarta\)/);
+    expect(globalsCss).toMatch(/--font-sans:\s*var\(--font-inter\)/);
     expect(globalsCss).toMatch(/--font-montserrat:\s*var\(--font-montserrat\)/);
   });
 });
