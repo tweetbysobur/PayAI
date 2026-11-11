@@ -17,9 +17,10 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12 sm:px-6">
-      <div className="rounded-xl border border-border bg-panel p-6 sm:p-7">
+      <div className="mb-4 flex items-center gap-2 text-sm font-medium text-foreground"><Logo size={22} /> PayAI</div>
+      <div className="rounded-xl surface-purple p-6 sm:p-7">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 text-sm font-medium text-foreground"><Logo size={20} /> PayAI</span>
+          <p className="text-base font-semibold tracking-tight text-foreground">Payment request</p>
           {link && <PayLinkStatus status={link.status} />}
         </div>
 
@@ -30,8 +31,8 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
           </div>
         ) : (
           <>
-            <div className="mt-6">
-              <AmountHero eyebrow="Payment request" amount={link.amount} token={link.token} />
+            <div className="mt-5">
+              <AmountHero amount={link.amount} token={link.token} />
               {link.memo && <p className="mt-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{link.memo}</p>}
             </div>
 
