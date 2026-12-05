@@ -31,6 +31,18 @@ export function Eyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-[13px] text-muted-foreground">{children}</p>;
 }
 
+/** Text whose numbers may wrap only after a thousands separator or at a
+ *  space, never between digits: "1,284,|000.123457 USDC". */
+export function GroupedNumber({ text }: { text: string }) {
+  const words = text.split(" ");
+  return <>{words.map((w, i) => (
+    <span key={i}>
+      {w.split(",").map((p, j, all) => <span key={j} className="whitespace-nowrap">{p}{j < all.length - 1 && <>,<wbr /></>}</span>)}
+      {i < words.length - 1 ? " " : ""}
+    </span>
+  ))}</>;
+}
+
 /** The headline amount. `amount` is a decimal string or number. */
 export function AmountHero({
   eyebrow, amount, token, suffix, round = "nearest",
@@ -43,7 +55,7 @@ export function AmountHero({
       {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
       <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[1.75rem] font-semibold leading-none tracking-tight text-foreground [font-variant-numeric:tabular-nums]">
         <TokenLogo token={token} size={24} />
-        <span title={exact ?? undefined} className="[overflow-wrap:anywhere]">{exact == null ? "—" : formatDecimal(exact, { round })}</span>
+        <span title={exact ?? undefined} className="min-w-0">{exact == null ? "—" : <GroupedNumber text={formatDecimal(exact, { round })} />}</span>
         <span className="text-lg font-medium text-muted-foreground">{token}</span>
         {suffix && <span className="text-sm font-normal text-muted-foreground">{suffix}</span>}
       </p>

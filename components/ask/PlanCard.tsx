@@ -44,7 +44,7 @@ import type { AskPlanRef } from "@/lib/ask/types";
 import { feePercent } from "@/lib/rooms/escrowChain";
 import type { ApprovalSession } from "@/lib/wallet-service/types";
 import { approvalHint, quoteNeedsReview } from "@/lib/plans-client/approval";
-import { RecipientBlock } from "@/components/receipt/ReceiptKit";
+import { RecipientBlock, GroupedNumber } from "@/components/receipt/ReceiptKit";
 import { formatAmountText, formatDecimal, roundingForLabel } from "@/lib/format/tokenAmount";
 import { swapReceive, type SwapEstimate } from "@/lib/plans-client/swapReceive";
 
@@ -58,17 +58,30 @@ function amountText(a: ReviewAmountDTO | ReviewOutputAmountDTO): string {
   return a.kind === "exact" ? `${a.decimal} ${a.symbol}` : `the ${a.symbol} from the swap`;
 }
 
+/** The same amount for a list row: grouped, at most 6 decimals, rounded up
+ *  (it is what leaves the wallet). The exact value stays in the tooltip. */
+function listAmount(a: ReviewAmountDTO | ReviewOutputAmountDTO | null): { text: string; exact?: string } {
+  if (!a) return { text: "" };
+  if (a.kind !== "exact") return { text: amountText(a) };
+  // Dust smaller than the last shown decimal reads "< 0.000001", never rounded up to it.
+  const near = formatDecimal(a.decimal);
+  const text = `${near.startsWith("<") ? near : formatDecimal(a.decimal, { round: "up" })} ${a.symbol}`;
+  return { text, exact: text === `${a.decimal} ${a.symbol}` ? undefined : `${a.decimal} ${a.symbol}` };
+}
+
 /** One action, as a single line of words: "Send 0.2 MON" / "Swap 10 USDC". */
-function actionLine(s: ReviewStepDTO): { verb: string; what: string; to: string | null; toTitle?: string } {
+function actionLine(s: ReviewStepDTO): { verb: string; what: string; whatTitle?: string; to: string | null; toTitle?: string } {
   if (s.action === "transfer") {
     const r = s.recipient;
     const named = r.display.toLowerCase() !== r.address.toLowerCase();
-    return { verb: "Send", what: amountText(s.amount), to: named ? r.display : short(r.address), toTitle: r.address };
+    const a = listAmount(s.amount);
+    return { verb: "Send", what: a.text, whatTitle: a.exact, to: named ? r.display : short(r.address), toTitle: r.address };
   }
-  if (s.action === "swap") return { verb: "Swap", what: amountText(s.pay), to: s.receiveToken.symbol };
+  if (s.action === "swap") { const a = listAmount(s.pay); return { verb: "Swap", what: a.text, whatTitle: a.exact, to: s.receiveToken.symbol }; }
   if (s.action === "room_escrow") {
     const verb = { create: "Create room", contribute: "Contribute", claim: "Claim room", refund: "Refund from room", cancel: "Cancel room" }[s.op];
-    return { verb, what: s.amount ? amountText(s.amount) : s.roomId ? `#${s.roomId}` : "", to: s.op === "contribute" ? "escrow" : null };
+    const a = listAmount(s.amount);
+    return { verb, what: s.amount ? a.text : s.roomId ? `#${s.roomId}` : "", whatTitle: a.exact, to: s.op === "contribute" ? "escrow" : null };
   }
   return { verb: "Action", what: "", to: null };
 }
@@ -316,22 +329,22 @@ export function StepList({ review, plan, activeNode, running, quotes = {} }: { r
           const line = actionLine(s);
           const m = marks[i];
           return (
-            <li key={s.nodeId} className="flex items-start gap-3 py-2">
+            <li key={s.nodeId} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
               <span className="shrink-0 pt-px font-mono text-xs text-muted-foreground" style={{ width: `${width + 0.5}ch` }}>{num(s.order)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-foreground [overflow-wrap:anywhere]">
-                  {s.action === "unsupported" ? <span className="text-warning">{"PayAI can't show this action in full."}</span> : <>{line.verb} <span className="font-medium [font-variant-numeric:tabular-nums]">{line.what}</span></>}
+                  {s.action === "unsupported" ? <span className="text-warning">{"PayAI can't show this action in full."}</span> : <>{line.verb} <span className="font-medium [font-variant-numeric:tabular-nums]" title={line.whatTitle}><GroupedNumber text={line.what} /></span></>}
                 </span>
                 {s.action === "swap" ? <SwapTo step={s} node={node} quoted={quotes[s.nodeId]} />
                   : line.to && <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]" title={line.toTitle}>{`→ ${line.to}`}</span>}
                 {node?.txHash && (
-                  <a className="mt-1 inline-block rounded font-mono text-[11px] text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={`${MONAD_EXPLORER}/tx/${node.txHash}`} target="_blank" rel="noreferrer">
+                  <a className="mt-1 inline-block rounded font-mono text-[11px] text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={`${MONAD_EXPLORER}/tx/${node.txHash}`} title={node.txHash} target="_blank" rel="noreferrer">
                     {`${node.txHash.slice(0, 10)}…`}<span className="sr-only"> (view transaction)</span>
                   </a>
                 )}
               </span>
               {m && node && (
-                <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+                <span className="col-start-2 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:col-start-3 sm:pt-0.5">
                   <Mark m={m} />
                   {/* Skipped because an earlier action failed: it never started. */}
                   <span>{node.state === "skipped" && !plan.abandoned ? "Not started" : stepStatus(node, plan)}</span>
