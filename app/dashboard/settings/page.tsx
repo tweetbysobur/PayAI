@@ -88,11 +88,14 @@ export default function Settings() {
 
 function SettingsSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={`settings-${id}`} className="border-t border-border py-6 first-of-type:border-t-0 first-of-type:pt-0 [&:has(>div:empty)]:hidden">
+    <section aria-labelledby={`settings-${id}`} className="border-t border-border py-6 first-of-type:border-t-0 first-of-type:pt-0 [&:has(>div:empty)]:hidden [&:has(>div>template:only-child)]:hidden">
       <h2 id={`settings-${id}`} className="mb-4 text-sm font-semibold text-foreground">{title}</h2>
       {/* The existing cards carry their own bottom margin; the last one's is
           absorbed here. A section whose only card renders nothing for this
-          wallet (Google sign-in, for an external wallet) hides itself. */}
+          wallet (Google sign-in, for an external wallet) hides itself. A
+          section holding only React's Suspense marker (<template>) counts as
+          empty too, so Sign-in never shows as a blank block that later
+          collapses and shifts the page up. */}
       <div className="space-y-4 [&>*:last-child]:mb-0 [&>*:last-child]:border-b-0 [&>*:last-child]:pb-0">{children}</div>
     </section>
   );
