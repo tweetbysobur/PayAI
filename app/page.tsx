@@ -7,20 +7,22 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import { SiteNav } from "@/components/landing/SiteNav";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { geist, geistMono } from "@/components/landing/fonts";
-import { ExecutionPath } from "@/components/landing/ExecutionPath";
+import { HeroPlanPreview } from "@/components/landing/HeroPlanPreview";
+import { WhipPanCards } from "@/components/landing/WhipPanCards";
 
 /**
  * The landing page says one thing: turn your intent into onchain execution.
  *
- *   hero          the approved headline and line, the way in, and the
- *                 execution model as a static diagram (who does what)
+ *   hero          the approved headline and line, the way in, and a
+ *                 labelled sample of the product: a plan waiting for approval
  *   model         what PayAI does, and what stays with checks and your wallet
  *   faq · close
  *
- * Deliberately absent: mock chats, fake transaction previews, product-card
- * grids, glows, gradients, charts, live counters and claims of guaranteed
- * safety. The hero shows no example transaction. Nothing here is a live
- * figure or a simulated action.
+ * Deliberately absent: product-card grids, glows, gradients, charts, live
+ * counters and claims of guaranteed safety. The hero's picture is a sample
+ * and says so: its sentence and steps come from HERO_EXAMPLE, which the
+ * tests run through the real plan grammar, and nothing in it can be pressed.
+ * Nothing here is a live figure or a simulated action.
  */
 
 /** The product's existing entry point. Relative on purpose: the host proxy
@@ -42,7 +44,10 @@ export default function LandingPage() {
       className={`${geist.className} ${geistMono.variable} min-h-screen overflow-x-hidden bg-background antialiased`}
       style={{ "--font-mono": "var(--font-geist-mono)" } as React.CSSProperties}
     >
-      <SiteNav />
+      <WhipPanCards />
+      <div className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6">
+        <SiteNav framed />
+      </div>
 
       {/* Hero */}
       <Hero />
@@ -105,14 +110,14 @@ const SUBLINE = "Describe what you want in plain language. PayAI turns it into a
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
- * The hero, in two halves: the approved copy on the left, set large and
- * editorial; the Execution Path on the right — PayAI's signature drawing of
- * an intent becoming a reviewed, approved, executed action.
+ * The hero, centred: the approved headline over the line and the two ways
+ * in, then the product itself on a purple band, a sample plan beside the
+ * Ask PayAI conversation that made it.
  *
- * The two are choreographed together: "Turn natural language intent" rises first, and as
- * "onchain execution." decodes from hex, the scattered strokes on the right
- * gather into the route. The copy and the actions follow once the headline
- * has resolved. Reduced motion renders the finished composition at once.
+ * "Turn natural language intent into" rises word by word, then "onchain
+ * execution." decodes from hex in the brand purple. The copy and the
+ * buttons follow; the picture rises last. Reduced motion renders the
+ * finished hero at once.
  */
 function Hero() {
   const reduce = usePrefersReducedMotion();
@@ -123,7 +128,7 @@ function Hero() {
     transition: t(0.7, delay),
   });
   const words = HEADLINE.split(" ");            // Turn natural language intent into onchain execution.
-  const lineOne = words.slice(0, 4);            // Turn natural language intent
+  const lead = words.slice(0, 5);               // Turn natural language intent into
   const rise = (w: string, delay: number, key: string) => (
     <span key={key} aria-hidden className="inline-block overflow-hidden pb-[0.1em] align-bottom">
       <motion.span className="inline-block" initial={reduce ? false : { y: "112%" }} animate={{ y: "0%" }} transition={t(0.85, delay)}>
@@ -135,42 +140,33 @@ function Hero() {
   return (
     // Keyed on the motion preference: it is only known after the first
     // client render, and remounting lands reduced motion on the final state.
-    <section key={reduce ? "still" : "moving"} className="relative border-b border-border">
-      <div className="mx-auto grid max-w-7xl items-center gap-y-12 px-5 pb-14 pt-8 sm:px-6 sm:pb-20 sm:pt-14 lg:min-h-[min(calc(100svh-5.5rem),48rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-x-12 lg:pb-16 lg:pt-6">
-        <div className="relative z-10">
+    <section key={reduce ? "still" : "moving"} className="relative">
+      <div className="mx-auto max-w-7xl px-3 pb-14 sm:px-6 sm:pb-20">
+        <div className="flex flex-col items-center px-2 pb-10 pt-14 text-center sm:pb-16 sm:pt-24">
           <h1 aria-label={HEADLINE}
-            className="text-[clamp(2.15rem,10.2vw,3.6rem)] font-medium leading-[0.94] tracking-[-0.045em] text-foreground sm:text-[4.1rem] lg:text-[clamp(3.6rem,5.6vw,5.4rem)]"
+            className="max-w-[70rem] text-[clamp(2.1rem,5.4vw,4.15rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-foreground"
           >
-            <span className="block">{lineOne.map((w, i) => rise(w, 0.1 + i * 0.08, `a${i}`)).flatMap((el) => [el, " "])}</span>
-            <span className="block">
-              {rise(words[4], 0.46, "b0")}{" "}
-              <span aria-hidden className="relative inline-block whitespace-nowrap pb-[0.1em] align-bottom"><Decode text={words[5]} start={0.75} reduce={reduce} /></span>
-            </span>
-            <span className="block">
-              <span aria-hidden className="relative inline-block whitespace-nowrap pb-[0.1em] align-bottom"><Decode text={words[6]} start={1.0} reduce={reduce} /></span>
+            {lead.map((w, i) => rise(w, 0.1 + i * 0.07, `a${i}`)).flatMap((el) => [el, " "])}
+            <span aria-hidden className="relative inline-block whitespace-nowrap pb-[0.1em] align-bottom text-primary-ink">
+              <Decode text={`${words[5]} ${words[6]}`} start={0.55} reduce={reduce} />
             </span>
           </h1>
 
-          <motion.p {...appear(1.45)} className="mt-8 max-w-[34rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
+          <motion.p {...appear(1.15)} className="mt-6 max-w-[35rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
             {SUBLINE}
           </motion.p>
 
-          <motion.div {...appear(1.6)} className="mt-9 grid gap-3 min-[360px]:flex min-[360px]:flex-wrap min-[360px]:items-center">
-            <Link href={LAUNCH} className="group inline-flex h-12 items-center justify-center gap-2 rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-              Launch PayAI <ArrowRight size={15} aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5" />
-            </Link>
-            <Link href="/how-it-works" className="inline-flex h-12 items-center justify-center rounded-md border border-border px-6 text-sm font-medium text-foreground transition-colors hover:bg-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <motion.div {...appear(1.3)} className="mt-9 grid w-full gap-3 min-[360px]:flex min-[360px]:w-auto min-[360px]:flex-wrap min-[360px]:justify-center">
+            <Link href="/how-it-works" className="btn-frame inline-flex h-12 items-center justify-center rounded-md bg-background px-6 text-sm font-medium text-foreground hover:bg-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               See how it works
+            </Link>
+            <Link href={LAUNCH} className="inline-flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-edge bg-primary px-6 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+              Launch PayAI <ArrowRight size={15} aria-hidden />
             </Link>
           </motion.div>
         </div>
 
-        <motion.figure {...appear(0.2)} className="relative mx-auto w-full max-w-[30rem] lg:max-w-[34rem]">
-          <ExecutionPath reduce={reduce} className="h-auto w-full" />
-          <figcaption className="mt-2 flex items-center justify-end font-mono text-[10px] uppercase tracking-[0.18em] text-tick">
-            <span>Intent → Execution</span>
-          </figcaption>
-        </motion.figure>
+        <HeroPlanPreview />
       </div>
     </section>
   );

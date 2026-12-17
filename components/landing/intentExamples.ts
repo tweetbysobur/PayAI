@@ -110,3 +110,17 @@ export const CORE_EXAMPLES: Record<"payments" | "trading" | "chain", IntentExamp
 export function displayPrompt(say: string): string {
   return say.replace(/\b[a-z0-9-]+\.nads?\b/gi, "‹.nad or wallet address›");
 }
+
+/** The sample plan in the landing hero. `steps` is what the picture shows;
+ *  test/intent-examples.test.ts parses `say` through the real plan grammar
+ *  and checks it yields exactly these steps, in this order. `automate` is
+ *  the follow-up the picture suggests, tested like every other example. */
+export const HERO_EXAMPLE = {
+  say: "Send 5 USDC each to alice.nad and name.nad",
+  check: { kind: "plan", actions: 2 } as ExampleCheck,
+  steps: [
+    { to: "alice.nad", amount: "5.00", token: "USDC" },
+    { to: "name.nad", amount: "5.00", token: "USDC" },
+  ],
+  automate: { say: "Send 20 USDC to name.nad every Friday", check: { kind: "schedule", cadence: "weekly" } as ExampleCheck },
+};

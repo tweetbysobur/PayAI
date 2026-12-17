@@ -48,11 +48,27 @@ const LINKS = [
   { href: "/security", label: "Security", phoneHidden: true },
 ];
 
-export function SiteNav() {
+/** A corner tick of the framed header: two 1.5px strokes, set just outside the box. */
+const TICK = "pointer-events-none absolute h-2.5 w-2.5 border-edge";
+
+/**
+ * `framed` (the landing page) draws the header as a box with a hairline
+ * edge and four corner ticks, the frame the hero's window sits in below it.
+ * The other marketing pages keep the open header.
+ */
+export function SiteNav({ framed = false }: { framed?: boolean }) {
   const pathname = usePathname();
 
   return (
-    <header className="relative z-20 mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-5 max-[379px]:gap-1 sm:gap-4 sm:px-6">
+    <header className={`relative z-20 mx-auto flex max-w-7xl items-center justify-between gap-2 max-[379px]:gap-1 sm:gap-4 ${framed ? "border border-border bg-background py-1.5 pl-3 pr-2 sm:pl-4" : "px-3 py-5 sm:px-6"}`}>
+      {framed && (
+        <>
+          <span aria-hidden className={`${TICK} -left-1 -top-1 border-l-[1.5px] border-t-[1.5px]`} />
+          <span aria-hidden className={`${TICK} -right-1 -top-1 border-r-[1.5px] border-t-[1.5px]`} />
+          <span aria-hidden className={`${TICK} -bottom-1 -left-1 border-b-[1.5px] border-l-[1.5px]`} />
+          <span aria-hidden className={`${TICK} -bottom-1 -right-1 border-b-[1.5px] border-r-[1.5px]`} />
+        </>
+      )}
       <Link href="/" aria-label="PayAI home" className="flex shrink-0 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Logo size={32} />
         {/* Wordmark is decorative next to the mark; hidden below sm purely to

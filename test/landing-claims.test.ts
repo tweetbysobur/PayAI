@@ -151,10 +151,23 @@ describe("the hero states the product: intent → onchain execution", () => {
     expect(page).toMatch(/\{SUBLINE\}/);
   });
 
-  it("the hero shows no example transaction, mock chat or fake approval", () => {
+  it("the hero's own copy holds no example transaction or fake approval", () => {
     const heroSrc = page.slice(page.indexOf("function Hero()"), page.indexOf("function Section("));
     expect(heroSrc).not.toMatch(/\b\d+(\.\d+)?\s*(USDC|MON)\b|\.nad\b|Approve<\/|IntentExample|Example/);
     expect(hero.length).toBeGreaterThan(0);
+  });
+
+  it("the hero picture is a labeled sample, built from the tested HERO_EXAMPLE", () => {
+    // The picture shows Ask PayAI at work. Its sentence and plan come from
+    // HERO_EXAMPLE, which intent-examples.test.ts runs through the real
+    // parser, and nothing in it can be pressed, read out or mistaken for a
+    // real transaction.
+    const preview = read("../components/landing/HeroPlanPreview.tsx");
+    expect(page).toMatch(/<HeroPlanPreview \/>/);
+    expect(preview).toMatch(/HERO_EXAMPLE/);
+    expect(preview).toMatch(/aria-hidden inert/);
+    expect(preview).toContain("Sample plan. Nothing in it has been signed or sent.");
+    expect(preview).not.toMatch(/\b\d+\.\d+\s*USDC\b|alice\.nad|name\.nad/);
   });
 
   it("teaches the three steps on /how-it-works, and the landing page points there", () => {

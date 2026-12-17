@@ -9,6 +9,7 @@ import { AutomationTimelineSection, SecuritySection } from "@/components/landing
 import { HowItWorksSteps } from "@/components/landing/HowItWorksSteps";
 import { HowToAskSection } from "@/components/landing/HowToAskSection";
 import { geist, geistMono } from "@/components/landing/fonts";
+import { WhipPanCards } from "@/components/landing/WhipPanCards";
 import { DeveloperApi, EcosystemIntegrations } from "@/components/landing/PlatformSections";
 
 /**
@@ -60,6 +61,7 @@ export default function HowItWorksPage() {
       className={`${geist.className} ${geistMono.variable} min-h-screen overflow-x-hidden bg-background antialiased`}
       style={{ "--font-mono": "var(--font-geist-mono)" } as React.CSSProperties}
     >
+      <WhipPanCards />
       <SiteNav />
 
       <HowItWorksSteps />

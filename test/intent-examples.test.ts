@@ -4,7 +4,7 @@ import { parseIntent } from "@/lib/plan-adapter/grammar";
 import { parseScheduleIntent } from "@/lib/agent/brain";
 import { toPlanText } from "@/lib/ask/planFastPath";
 import {
-  CORE_EXAMPLES, GUIDE, PRODUCT_EXAMPLES, type IntentExample,
+  CORE_EXAMPLES, GUIDE, HERO_EXAMPLE, PRODUCT_EXAMPLES, type IntentExample,
 } from "@/components/landing/intentExamples";
 
 /**
@@ -67,11 +67,27 @@ const all: [string, IntentExample][] = [
   ...GUIDE.flatMap((g) => g.examples.map((e) => [`guide ${g.title}`, e] as [string, IntentExample])),
   ...PRODUCT_EXAMPLES.map((e) => ["product", e] as [string, IntentExample]),
   ...Object.entries(CORE_EXAMPLES).map(([k, e]) => [`core ${k}`, e] as [string, IntentExample]),
+  ["hero plan", HERO_EXAMPLE],
+  ["hero automate", HERO_EXAMPLE.automate],
 ];
 
 describe("every example prompt on the site does what it says", () => {
   it.each(all)("%s: %j", async (_where, ex) => {
     await holds(ex);
+  });
+});
+
+describe("the landing hero's sample plan is the plan the product makes", () => {
+  it("parses the hero sentence into exactly the steps the picture shows", () => {
+    const r = parseIntent(toPlanText(HERO_EXAMPLE.say), TOKENS);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.steps.map((s) => {
+      const t = s as { kind: string; token: string; amount: { units: string }; recipient: { display: string } };
+      return { kind: t.kind, to: t.recipient.display, units: t.amount.units, token: t.token };
+    })).toEqual(HERO_EXAMPLE.steps.map((s) => ({
+      kind: "transfer", to: s.to, units: String(Math.round(Number(s.amount) * 1e6)), token: s.token === "USDC" ? "STABLE" : s.token,
+    })));
   });
 });
 
@@ -87,6 +103,7 @@ describe("the data is what the pages render", () => {
       product: read("../components/landing/ProductSections.tsx"),
       operator: read("../components/landing/PlatformOverview.tsx"),
       askWelcome: read("../components/ask/AskEmptyState.tsx"),
+      hero: read("../components/landing/HeroPlanPreview.tsx"),
     };
     // A prompt: an action verb, then (within a few words) an amount and a token.
     const sentence = /["'`](?:Send|Swap|Pay|Buy|Sell|Supply|Withdraw|Wrap|Create|Trade)\b[^"'`.;]{0,40}?\$?\d[\d.,]*\s*(?:of\s+)?(?:USDC|MON)\b[^"'`]*["'`]/;

@@ -12,7 +12,10 @@ const read = (p: string) => readFileSync(p, "utf8");
 describe("no screen-tall empty space", () => {
   it("the landing hero's height is capped", () => {
     const page = read("app/page.tsx");
-    expect(page).toMatch(/lg:min-h-\[min\(calc\(100svh-5\.5rem\),48rem\)\]/);
+    // The hero sizes to its copy and picture; nothing stretches it to the
+    // screen's height, so a tall screen gets no empty band under it.
+    const hero = page.slice(page.indexOf("function Hero()"), page.indexOf("function Section("));
+    expect(hero).not.toMatch(/min-h-(screen|\[calc\(100svh|\[100svh|\[100vh)/);
     expect(page).not.toMatch(/min-h-\[calc\(100svh/);
   });
   it("sign-in and connect start the card near the top instead of centring it in the full height", () => {

@@ -88,6 +88,10 @@
      --edge for what sits inside them. Resolves per theme. */
   --page-edge: var(--edge);
   --offset: 262 83% 58%;           /* #7c3aed */
+
+  /* The landing hero's band: a deep violet on dark, so the window on it
+     stays the brightest thing on the page. */
+  --hero-band: 259 61% 30%;        /* #3b1d7a */
 }
 
 /* Light mode: white canvas, PayAI purple, lavender cards and hairlines (the
@@ -97,6 +101,7 @@
    --primary 5.67:1. */
 :root[data-theme="light"] {
   color-scheme: light;
+  --hero-band: 262 83% 58%;         /* #7c3aed — the brand purple */
   --background: 0 0% 100%;          /* #ffffff */
   --panel: 253 100% 96.5%;          /* #f2eeff — lavender card surface */
   --foreground: 240 15% 5%;         /* #0b0b0f */
@@ -169,6 +174,7 @@
   --color-tick: hsl(var(--tick));
   --color-edge: hsl(var(--edge));
   --color-offset: hsl(var(--offset));
+  --color-hero-band: hsl(var(--hero-band));
 }
 
 /* A framed card: 1.5px outline in --edge and a 4px hard offset in --offset.
@@ -248,6 +254,83 @@ h1, h2, h3 { font-family: var(--font-geist), var(--font-inter), ui-sans-serif, s
   box-shadow: 0 0 0 0 hsl(var(--edge));
 }
 
+/* An outline button on the same 2px hard offset as the primary, pressing
+   into it when clicked. */
+.btn-frame {
+  border: 1.5px solid hsl(var(--edge));
+  box-shadow: 2px 2px 0 0 hsl(var(--edge));
+  transition-property: color, background-color, transform, box-shadow;
+  transition-duration: 120ms;
+}
+.btn-frame:active { transform: translate(2px, 2px); box-shadow: 0 0 0 0 hsl(var(--edge)); }
+
+/* Landing cards: a whip pan in as they scroll into view (WhipPanCards). A
+   fast swing from the left with a short motion blur, settling with a small
+   overshoot. Fill "backwards" holds the start during the stagger delay and
+   leaves no transform behind afterwards. */
+@keyframes whip-pan {
+  0% { opacity: 0; transform: translateX(-72px) skewX(-8deg); filter: blur(10px); }
+  55% { opacity: 1; transform: translateX(6px) skewX(1deg); filter: blur(1.5px); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+[data-whip]:not(.whip-in) { opacity: 0; }
+[data-whip].whip-in { animation: whip-pan 0.5s cubic-bezier(0.16, 1, 0.3, 1) var(--whip-d, 0ms) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  [data-whip] { opacity: 1 !important; animation: none !important; }
+}
+
+/* Landing hero. The picture rises in once, then plays Ask PayAI at work
+   on a 12s loop: the sentence typed and sent, the reply, the plan filling
+   in, the checks, "Approve" lit. Paused off-screen (.hero-paused); under
+   reduced motion the finished state shows at once, with nothing typed. */
+@keyframes hero-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.hero-rise-4 { animation: hero-rise 0.7s 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes hero-k-ph { 0%, 4% { opacity: 1; } 4.5%, 23% { opacity: 0; } 24%, 100% { opacity: 1; } }
+@keyframes hero-k-type { 0%, 4% { opacity: 1; clip-path: inset(0 100% 0 0); animation-timing-function: steps(42, end); } 21%, 23% { opacity: 1; clip-path: inset(0 0 0 0); } 23.5%, 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
+@keyframes hero-k-send { 0%, 22%, 24%, 100% { transform: none; } 23% { transform: translate(2px, 2px); } }
+@keyframes hero-k-user { 0%, 23.5% { opacity: 0; transform: translateY(6px); } 25.5%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-think { 0%, 25% { opacity: 0; } 26%, 34% { opacity: 1; } 35%, 100% { opacity: 0; } }
+@keyframes hero-k-reply { 0%, 35% { opacity: 0; transform: translateY(6px); } 37%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-wait { 0%, 38% { opacity: 1; } 39%, 95% { opacity: 0; } 97%, 100% { opacity: 1; } }
+@keyframes hero-k-s1 { 0%, 39% { opacity: 0; transform: translateY(6px); } 41%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-s2 { 0%, 43% { opacity: 0; transform: translateY(6px); } 45%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-tot { 0%, 47% { opacity: 0; transform: translateY(6px); } 49%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-btn { 0%, 51% { opacity: 0; transform: translateY(6px); } 53%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-c1 { 0%, 54% { opacity: 0; transform: translateY(6px); } 56%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-c2 { 0%, 58% { opacity: 0; transform: translateY(6px); } 60%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-c3 { 0%, 62% { opacity: 0; transform: translateY(6px); } 64%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-auto { 0%, 68% { opacity: 0; transform: translateY(6px); } 70%, 93% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes hero-k-ring { 0%, 72%, 86%, 100% { outline-color: transparent; } 74%, 84% { outline-color: hsl(var(--primary)); } }
+.hero-a-ph { animation: hero-k-ph 12s 1.6s infinite both; }
+.hero-a-type { animation: hero-k-type 12s 1.6s infinite both; }
+.hero-a-send { animation: hero-k-send 12s 1.6s infinite both; }
+.hero-a-user { animation: hero-k-user 12s 1.6s infinite both; }
+.hero-a-think { animation: hero-k-think 12s 1.6s infinite both; }
+.hero-a-reply { animation: hero-k-reply 12s 1.6s infinite both; }
+.hero-a-wait { animation: hero-k-wait 12s 1.6s infinite both; }
+.hero-a-s1 { animation: hero-k-s1 12s 1.6s infinite both; }
+.hero-a-s2 { animation: hero-k-s2 12s 1.6s infinite both; }
+.hero-a-tot { animation: hero-k-tot 12s 1.6s infinite both; }
+.hero-a-btn { animation: hero-k-btn 12s 1.6s infinite both; }
+.hero-a-c1 { animation: hero-k-c1 12s 1.6s infinite both; }
+.hero-a-c2 { animation: hero-k-c2 12s 1.6s infinite both; }
+.hero-a-c3 { animation: hero-k-c3 12s 1.6s infinite both; }
+.hero-a-auto { animation: hero-k-auto 12s 1.6s infinite both; }
+.hero-a-ring { animation: hero-k-ring 12s 1.6s infinite both; }
+.hero-a-ring { outline: 2px solid transparent; outline-offset: 3px; }
+@keyframes hero-k-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.hero-dot { animation: hero-k-dot 1s infinite; }
+.hero-cursor { animation: hero-blink 1s steps(1) infinite; }
+@keyframes hero-blink { 50% { opacity: 0; } }
+.hero-paused, .hero-paused * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise-4, .hero-dot, .hero-cursor, .hero-a-ph, .hero-a-type, .hero-a-send, .hero-a-user, .hero-a-think, .hero-a-reply, .hero-a-wait, .hero-a-s1, .hero-a-s2, .hero-a-tot, .hero-a-btn, .hero-a-c1, .hero-a-c2, .hero-a-c3, .hero-a-auto, .hero-a-ring {
+    animation: none !important; opacity: 1; transform: none; clip-path: none;
+  }
+  .hero-a-type, .hero-a-think, .hero-a-wait { display: none; }
+  .btn-frame { transition: none; }
+}
+
 /* A key figure (balance, totals): purple, in Geist, with tabular digits. */
 .figure {
   color: hsl(var(--primary-ink));
@@ -296,3 +379,4 @@ h1, h2, h3 { font-family: var(--font-geist), var(--font-inter), ui-sans-serif, s
 @media (prefers-reduced-motion: reduce) {
   .ask-mz .ask-mz-shadow, .ask-mz .ask-mz-disc, .ask-mz .ask-mz-slice, .ask-rise { animation: none; transition: none; }
 }
+
