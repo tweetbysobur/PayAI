@@ -7,8 +7,7 @@ import {
   LayoutDashboard, ArrowLeftRight, UsersRound, Settings,
   Rocket, BookOpen, Lock, HelpCircle, Compass,
 } from "lucide-react";
-import { Logo } from "@/components/Logo";
-import { AskMark } from "@/components/AskMark";
+import { Logo, LogoMark } from "@/components/Logo";
 import { reopenOnboarding } from "@/lib/hooks/useOnboarding";
 import { startGuidedTour } from "@/components/onboarding/TourOverlay";
 import { useWalletService } from "@/lib/wallet-service/WalletServiceContext";
@@ -52,7 +51,7 @@ export const SETTINGS_AREA: { href: string; label: string; soon?: boolean; match
 
 export const NAV: NavigationEntry[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/dashboard/ask", label: "Ask PayAI", icon: AskMark },
+  { href: "/dashboard/ask", label: "Ask PayAI", icon: LogoMark },
   { href: "/dashboard/rooms", label: "Rooms", icon: UsersRound },
   { href: "/dashboard/payments", label: "Payments & Automations", icon: ArrowLeftRight, match: PAYMENTS_AREA.map((t) => t.href) },
   { href: "/dashboard/settings", label: "Settings", icon: Settings, match: SETTINGS_AREA.map((t) => t.href) },

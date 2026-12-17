@@ -1,7 +1,7 @@
 "use client";
 
 import { Send, ArrowLeftRight, Clock3, Wallet } from "lucide-react";
-import { AskMascot } from "@/components/ask/AskMascot";
+import { Logo } from "@/components/Logo";
 
 /**
  * CAPABILITY_SHORTCUTS: the four spoken on-ramps ("Send a payment", "Trade a
@@ -26,7 +26,7 @@ export const CAPABILITY_SHORTCUTS: CapabilityShortcut[] = [
 ];
 
 /**
- * Ask PayAI's empty chat: the PayAI mascot, one line on what it does, and one
+ * Ask PayAI's empty chat: the PayAI logo, one line on what it does, and one
  * line on how it works. Nothing else: no tips, no examples, no buttons. On
  * the Ask PayAI page it sits centred above the composer; in the command bar
  * the same block, smaller (sized by its container, not the screen).
@@ -34,7 +34,7 @@ export const CAPABILITY_SHORTCUTS: CapabilityShortcut[] = [
 export function AskEmptyState() {
   return (
     <div className="@container flex w-full flex-col items-center px-4 py-6 text-center">
-      <AskMascot className="size-20 shrink-0 @lg:size-28" />
+      <Logo size={80} className="ask-rise size-20 shrink-0 [animation-delay:0ms] @lg:size-28" />
       <h2 className="ask-rise mt-4 text-2xl font-semibold tracking-tight text-foreground @lg:mt-5 @lg:text-[30px] @lg:leading-[38px]">
         Say what you want done.
       </h2>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { History, Plus } from "lucide-react";
-import { AskMark, AskLogo } from "@/components/AskMark";
+import { Logo, LogoMark } from "@/components/Logo";
 import { AskEmptyState, CAPABILITY_SHORTCUTS } from "@/components/ask/AskEmptyState";
 import { ChatMessageRow, ThinkingRow } from "@/components/ask/ChatMessage";
 import { ChatComposer } from "@/components/ask/ChatComposer";
@@ -23,7 +23,7 @@ function AskComingSoon() {
     <div className="mx-auto flex h-full max-w-4xl flex-col">
       <div className="mb-3 flex shrink-0 items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/12 text-primary-ink">
-          <AskMark size={16} />
+          <LogoMark size={16} />
         </span>
         <h1 className="text-lg font-semibold tracking-tight text-foreground">Ask PayAI</h1>
       </div>
@@ -33,7 +33,7 @@ function AskComingSoon() {
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: "easeOut" }}
           className="text-primary"
         >
-          <AskLogo size={56} />
+          <Logo size={56} />
         </motion.div>
         <motion.h2
           initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, duration: 0.35 }}
@@ -162,9 +162,9 @@ function AskPayAIChat() {
           </div>
         )}
 
-        {/* No panel behind the chat: the mascot and the framed composer
-            carry the page. Typing seats the mascot's slice (.ask-typing). */}
-        <div className={`flex min-w-0 flex-1 flex-col ${input.trim() ? "ask-typing" : ""}`}>
+        {/* No panel behind the chat: the PayAI logo and the framed composer
+            carry the page. */}
+        <div className="flex min-w-0 flex-1 flex-col">
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
             {empty && !thinking ? (
               <div className="mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center pb-[6vh]">

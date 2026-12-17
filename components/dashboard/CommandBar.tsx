@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence, useMotionValue } from "motion/react";
 import { X } from "lucide-react";
-import { AskMark } from "@/components/AskMark";
+import { LogoMark } from "@/components/Logo";
 import { AskEmptyState } from "@/components/ask/AskEmptyState";
 import { ChatMessageRow, ThinkingRow } from "@/components/ask/ChatMessage";
 import { ChatComposer } from "@/components/ask/ChatComposer";
@@ -166,7 +166,7 @@ export function CommandBar() {
         title="Ask PayAI — drag to move"
         aria-label="Ask PayAI"
       >
-        <AskMark size={16} />
+        <LogoMark size={16} />
         {/* A plain round button, no label and no glow. Hidden on desktop:
             the sidebar's Ask PayAI is always on screen there, and ⌘K still
             opens this quick chat from any page. */}
@@ -196,7 +196,7 @@ export function CommandBar() {
                   just compact enough for a popup. */}
               <div className="flex shrink-0 items-center gap-2.5 border-b border-border bg-gradient-to-b from-primary/[0.04] to-transparent px-4 py-3.5">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary-ink">
-                  <AskMark size={15} />
+                  <LogoMark size={15} />
                 </span>
                 <p className="flex-1 text-sm font-semibold text-foreground">Ask PayAI</p>
                 {chat.messages.length > 0 && (

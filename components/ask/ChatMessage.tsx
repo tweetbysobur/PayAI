@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { RotateCw } from "lucide-react";
-import { AskMark } from "@/components/AskMark";
+import { LogoMark } from "@/components/Logo";
 import { OperationCard } from "@/components/ask/OperationCard";
 import { PlanCard } from "@/components/ask/PlanCard";
 import { RoomAskCard } from "@/components/ask/RoomAskCard";
@@ -47,7 +47,7 @@ export function ChatMessageRow({
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="flex items-start gap-2.5">
       <span className="mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center text-primary-ink" aria-hidden>
-        <AskMark size={14} />
+        <LogoMark size={14} />
       </span>
       <div className={`flex min-w-0 flex-1 flex-col gap-2.5 ${hasCard ? "" : "sm:max-w-[75%]"}`}>
         {message.content && (
@@ -105,7 +105,7 @@ export function ThinkingRow({ label, hint, startedAt, onRetry }: {
   return (
     <motion.div ref={rowRef} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }} className="flex items-start gap-2.5">
       <span className="mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center text-primary-ink" aria-hidden>
-        <AskMark size={14} />
+        <LogoMark size={14} />
       </span>
       <div className="min-w-0 flex-1" role="status" aria-live="polite">
         <p className="flex items-center gap-2 text-sm text-foreground">

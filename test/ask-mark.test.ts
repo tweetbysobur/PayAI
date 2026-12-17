@@ -1,107 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 /**
- * Ask PayAI had no mark of its own — every surface that identified it rendered
- * lucide's `Sparkles`, the same "there is an AI here" glyph thousands of other
- * products ship. components/AskMark.tsx gives it one, built from the PayAI mark
- * rather than beside it: the parent's circle and notch are kept byte-for-byte
- * and a speech tail is added at the diagonally opposite corner.
- *
- * That shared geometry is the entire sub-brand relationship, and nothing else
- * enforces it — the two marks are separate files, so an edit to either silently
- * breaks the family resemblance with no visible failure anywhere. These tests
- * are the enforcement. Source-level, matching this repo's existing approach for
- * component assertions (see wallets-hero-card.test.ts).
+ * Ask PayAI wears the PayAI logo itself, unchanged: the plain notch mark on
+ * every surface that names it (Dec 17: "Use plain logo in ask payai"). It
+ * had a speech-tail variant and an animated mascot before; both are gone.
  */
 
-const askSrc = readFileSync(new URL("../components/AskMark.tsx", import.meta.url), "utf8");
-const logoSrc = readFileSync(new URL("../components/Logo.tsx", import.meta.url), "utf8");
-
-function pathOf(src: string, constName: string): string {
-  // Both files declare their geometry as a single string constant, possibly
-  // wrapped onto the next line.
-  const m = new RegExp(`const ${constName}\\s*=\\s*\\n?\\s*"([^"]+)"`).exec(src);
-  if (!m) throw new Error(`could not find ${constName}`);
-  return m[1];
-}
-
-const ASK_PATH = pathOf(askSrc, "ASK_PATH");
-const NOTCH_PATH = pathOf(logoSrc, "NOTCH_PATH");
-
-/**
- * Every absolute coordinate this path visits — the M/L points AND the endpoint
- * of each elliptical arc. Arc endpoints matter here: one of the two tail bases
- * is reached by an `A` command, so an M/L-only parser silently undercounts the
- * points sitting on the circle.
- */
-function points(d: string): [number, number][] {
-  const ml = [...d.matchAll(/[ML]\s*(-?[\d.]+)\s+(-?[\d.]+)/g)];
-  const arcs = [...d.matchAll(/A[\d.]+\s+[\d.]+\s+\d+\s+\d+\s+\d+\s+(-?[\d.]+)\s+(-?[\d.]+)/g)];
-  return [...ml, ...arcs].map((m) => [Number(m[1]), Number(m[2])]);
-}
-const dist = ([x, y]: [number, number]) => Math.hypot(x - 16, y - 16);
-
-describe("the Ask PayAI mark is built from the PayAI mark", () => {
-  it("keeps the parent's notch exactly — same start point, same cut to the centre, same second edge", () => {
-    // The parent opens: circle edge at -65deg, in to the centre, out to -25deg.
-    // Ask must reproduce that verbatim before it does anything of its own.
-    const parentOpening = "M20.65 6.03 L16 16 L25.97 11.35 A11 11 0 ";
-    expect(NOTCH_PATH.startsWith(parentOpening)).toBe(true);
-    expect(ASK_PATH.startsWith(parentOpening)).toBe(true);
-  });
-
-  it("draws every arc on the parent's radius of 11", () => {
-    const radii = [...ASK_PATH.matchAll(/A(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)/g)].map((m) => [m[1], m[2]]);
-    expect(radii.length).toBeGreaterThan(0);
-    for (const [rx, ry] of radii) {
-      expect(rx).toBe("11");
-      expect(ry).toBe("11");
-    }
-  });
-
-  it("puts the notch edges and the tail base on the circle, and only the tail apex outside it", () => {
-    // Three kinds of point exist in this path: the centre (the notch apex),
-    // points ON the circle (both notch edges, both tail bases), and the tail
-    // apex beyond it. Anything else means the geometry drifted.
-    const onCircle = points(ASK_PATH).filter((p) => Math.abs(dist(p) - 11) < 0.02);
-    const atCentre = points(ASK_PATH).filter((p) => dist(p) < 0.02);
-    const outside = points(ASK_PATH).filter((p) => dist(p) > 11.02);
-
-    expect(atCentre).toHaveLength(1); // the notch cuts to the centre, once
-    expect(onCircle.length).toBeGreaterThanOrEqual(4); // 2 notch edges + 2 tail bases
-    expect(outside).toHaveLength(1); // exactly one tail, one apex
-    expect(dist(outside[0])).toBeCloseTo(17, 1); // and it reaches r=17
-  });
-
-  it("keeps the tail clear of the notch so the silhouette never merges into a blob", () => {
-    // The notch is centred on -45deg. A tail anywhere near it produced a
-    // droplet in review; putting it at 135deg is what makes the mark legible
-    // at 13px, which is the size the chat avatar actually renders.
-    const apex = points(ASK_PATH).find((p) => dist(p) > 11.02)!;
-    const deg = (Math.atan2(apex[1] - 16, apex[0] - 16) * 180) / Math.PI;
-    expect(deg).toBeCloseTo(135, 0);
-  });
-
-  it("stays inside the 32x32 viewBox at every point, so nothing clips at any size", () => {
-    for (const [x, y] of points(ASK_PATH)) {
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x).toBeLessThanOrEqual(32);
-      expect(y).toBeGreaterThanOrEqual(0);
-      expect(y).toBeLessThanOrEqual(32);
-    }
-  });
-
-  it("is one continuous filled path — no strokes, no second element", () => {
-    // A composition of shapes disintegrates at avatar size; a single closed
-    // silhouette does not.
-    expect((ASK_PATH.match(/M/g) ?? []).length).toBe(1);
-    expect(ASK_PATH.trimEnd().endsWith("Z")).toBe(true);
-    expect(askSrc).not.toMatch(/stroke=/);
-  });
-});
-
-describe("Ask PayAI identifies itself with its own mark, never a stock glyph", () => {
+describe("Ask PayAI identifies itself with the PayAI logo, never a stock glyph", () => {
   const SURFACES = [
     "../components/ask/AskEmptyState.tsx",
     "../components/ask/ChatMessage.tsx",
@@ -110,18 +16,22 @@ describe("Ask PayAI identifies itself with its own mark, never a stock glyph", (
   ];
 
   for (const rel of SURFACES) {
-    it(`${rel.split("/").pop()} uses AskMark/AskLogo and no longer imports Sparkles`, () => {
+    it(`${rel.split("/").pop()} uses the PayAI logo and no longer imports Sparkles`, () => {
       const src = readFileSync(new URL(rel, import.meta.url), "utf8");
-      // The empty chat shows the mascot (the PayAI mark, animated); the
-      // other surfaces carry the Ask PayAI mark itself.
-      expect(src).toMatch(/from "@\/components\/(AskMark|ask\/AskMascot)"/);
+      expect(src).toMatch(/from "@\/components\/Logo"/);
+      expect(src).not.toMatch(/AskMark|AskLogo|AskMascot/);
       expect(src).not.toMatch(/\bSparkles\b/);
     });
   }
 
-  it("the sidebar's Ask PayAI entry carries the mark", () => {
+  it("the speech-tail mark and the mascot no longer exist", () => {
+    expect(existsSync(new URL("../components/AskMark.tsx", import.meta.url))).toBe(false);
+    expect(existsSync(new URL("../components/ask/AskMascot.tsx", import.meta.url))).toBe(false);
+  });
+
+  it("the sidebar's Ask PayAI entry carries the PayAI logo", () => {
     const src = readFileSync(new URL("../components/dashboard/Sidebar.tsx", import.meta.url), "utf8");
-    expect(src).toMatch(/label: "Ask PayAI", icon: AskMark/);
+    expect(src).toMatch(/label: "Ask PayAI", icon: LogoMark/);
   });
 });
 
