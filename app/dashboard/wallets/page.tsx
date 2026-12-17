@@ -1,5 +1,6 @@
 "use client";
 
+import { MakeAccountWalletCard } from "@/components/dashboard/MakeAccountWalletCard";
 import { FundingSourcePicker } from "@/components/dashboard/FundingSourcePicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
@@ -234,6 +235,8 @@ export default function Wallets() {
           <PortfolioCard address={wallet.readAddress} locked={wallet.isLocked} portfolio={portfolio} />
         </div>
       )}
+
+      <MakeAccountWalletCard />
 
       {/* With an account AND a connected wallet, where funds come from is a
           choice the person makes here, explicitly — not whichever happened

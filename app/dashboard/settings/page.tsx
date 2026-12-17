@@ -8,6 +8,7 @@ import { MonadMark } from "@/components/MonadMark";
 import { ExportWalletCard } from "@/components/dashboard/ExportWalletCard";
 import { UsernameCard } from "@/components/dashboard/UsernameCard";
 import { GoogleLinkCard } from "@/components/dashboard/GoogleLinkCard";
+import { MakeAccountWalletCard } from "@/components/dashboard/MakeAccountWalletCard";
 import { PageHeader, StatusIndicator } from "@/components/dashboard/primitives";
 import { ThemePicker } from "@/components/ThemeToggle";
 
@@ -39,6 +40,7 @@ export default function Settings() {
         <Suspense fallback={null}>
           <GoogleLinkCard />
         </Suspense>
+        <MakeAccountWalletCard />
       </SettingsSection>
 
       <SettingsSection id="appearance" title="Appearance">
