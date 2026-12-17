@@ -1,37 +1,25 @@
 "use client";
 
 import { useLandingHref } from "@/lib/hooks/useLandingHref";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { safeReturnPath } from "@/lib/platform/returnPath";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  ShieldCheck, ArrowRight, Loader2, ChevronLeft, ChevronDown,
-  Fingerprint, AlertTriangle,
+  ShieldCheck, ArrowRight, Loader2, ChevronLeft,
+  Fingerprint, AlertTriangle, Wallet as WalletIcon,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { CountUp } from "@/components/ui";
 import { useWalletService } from "@/lib/wallet-service/WalletServiceContext";
-import { SignInMark, glassSignInRow } from "@/components/auth/SignInMark";
+import { SignInMark } from "@/components/auth/SignInMark";
 import { FirstRunSteps } from "@/components/onboarding/FirstRunSteps";
 import { inAppBrowserName, prfSupport, suggestedBrowser } from "@/lib/wallet-service/passkeyEnvironment";
 
 const CONSENT_KEY = "payai_tos_accepted_v1";
 
 type Step = "start" | "email-code" | "wallet" | "choice" | "creating" | "first-run";
-
-/** Item 5 — the collapsible "why", for people who want the detail before
- *  committing. Collapsed by default so it never slows down anyone who doesn't.
- *  The alternate-sign-in point is generated, not written by hand — naming
- *  "Google, Apple, X or Email" on a deployment with none of them configured
- *  would be the same false offer the buttons themselves no longer make. */
-const WHY_POINTS_BASE = [
-  "No browser wallet required",
-  "Secure embedded wallet",
-  "Built for automation",
-  "Full ownership of your assets",
-  "Works across every PayAI workflow",
-];
 
 /** Tells the user, before they tap, when this browser can't make a passkey
  *  wallet — and what to open instead. */
@@ -68,7 +56,6 @@ function AuthFlow() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [pending, setPending] = useState<string | null>(null);
-  const [showWhy, setShowWhy] = useState(false);
   const [newAddress, setNewAddress] = useState<string | null>(null);
   // Why a passkey might not work in this browser — known before the tap.
   const [env, setEnv] = useState<{ inApp: string | null; browser: string; prf: boolean | null }>({ inApp: null, browser: "Chrome", prf: null });
@@ -184,28 +171,18 @@ function AuthFlow() {
     ] as const
   ).filter((s) => wallet.authMethods[s.method]);
   const emailAvailable = wallet.authMethods.email;
-  const hasAlternateSignIn = social.length > 0 || emailAvailable;
   const returning = wallet.hasEmbeddedCredential;
 
-  // Same principle as the sign-in row above: name only what this deployment
-  // can actually complete, in whatever order those methods are configured.
-  const alternateNames = [...social.map((s) => s.label), ...(emailAvailable ? ["Email"] : [])];
-  const whyPoints = alternateNames.length > 0
-    ? [...WHY_POINTS_BASE.slice(0, 3), `Sign in with ${alternateNames.join(", ").replace(/, ([^,]*)$/, " or $1")}`, ...WHY_POINTS_BASE.slice(3)]
-    : WHY_POINTS_BASE;
-
   return (
-    <main className="relative flex min-h-screen flex-col overflow-clip bg-background">
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-5">
-        <Link href={landing} className="flex items-center gap-2" aria-label="PayAI home">
-          <Logo size={28} />
-          <span className="text-sm font-semibold text-foreground">PayAI</span>
-        </Link>
-        <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Back to home</Link>
-      </header>
+    <main className="flex min-h-screen items-center justify-center bg-background p-0 lg:p-6">
+      <div className="flex min-h-screen w-full max-w-[1360px] flex-wrap gap-4 bg-panel p-0 lg:min-h-[640px] lg:rounded-3xl lg:border-[1.5px] lg:border-edge lg:p-4 lg:shadow-[6px_6px_0_0_hsl(var(--offset))]">
+        <div className="flex min-w-0 flex-[1_1_420px] flex-col px-6 py-4">
+          <Link href={landing} className="flex min-h-11 w-fit items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="PayAI home">
+            <Logo size={32} />
+            <span className="font-display text-lg font-semibold tracking-[-0.01em] text-foreground">PayAI</span>
+          </Link>
 
-      <div className="flex flex-1 items-start justify-center px-5 pb-10 pt-[clamp(2rem,7vh,6rem)]">
-        <div className="w-full max-w-md">
+          <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-12">
           <AnimatePresence mode="wait">
             {/* ── The single onboarding card ─────────────────────────────── */}
             {step === "start" && (
@@ -214,172 +191,104 @@ function AuthFlow() {
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
               >
-                <div className="overflow-hidden rounded-xl frame bg-panel">
-                  <div className="p-7 sm:p-8">
-                    {/* Item 1 — hero */}
-                    <h1 className="text-center text-2xl font-semibold tracking-tight text-foreground">
-                      {returning ? "Welcome back" : "Your PayAI Wallet"}
-                    </h1>
-                    <p className="mx-auto mt-2 max-w-sm text-balance text-center text-sm leading-relaxed text-muted-foreground">
-                      {returning
-                        ? "Unlock your wallet with your passkey to pick up where you left off."
-                        : "A wallet secured by your device's passkey — no seed phrase to write down."}
-                    </p>
-                    <p className="mx-auto mt-2 max-w-sm text-balance text-center text-xs leading-relaxed text-muted-foreground/80">
-                      {returning
-                        ? "See more than one passkey? Pick the original — a newer one is a different wallet."
-                        : "If this device already has a PayAI passkey, that wallet opens instead of a new one."}
-                    </p>
-
-                    {/* Item 2 — primary CTA */}
-                    <div className="mt-6">
-                      <button
-                        onClick={() => { void openWallet(); }}
-                        disabled={!agreed || !wallet.embeddedSupported}
-                        className="group flex w-full items-center gap-3 rounded-xl border border-primary/50 bg-primary px-4 py-3.5 text-left text-sm font-semibold text-primary-foreground transition-all duration-200 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Fingerprint size={18} className="shrink-0" />
-                        <span className="flex-1">{returning ? "Unlock PayAI Wallet" : "Continue with PayAI Wallet"}</span>
-                        <ArrowRight size={15} className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-                      </button>
-                      {returning && (
-                        <button
-                          type="button"
-                          onClick={() => { void openWallet({ switchPasskey: true }); }}
-                          disabled={!agreed || wallet.embeddedBusy}
-                          className="mt-2 w-full text-center text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-40"
-                        >
-                          Not this wallet? Use a different passkey
-                        </button>
-                      )}
-                      {!wallet.embeddedSupported && (
-                        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-warning">
-                          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                          This device can&apos;t secure a wallet with a passkey. Connect an existing wallet below.
-                        </p>
-                      )}
-                      <PasskeyEnvNotice env={env} />
-                    </div>
-
-                    {/* Social + email — only methods this deployment can
-                        actually complete. Nothing reads "Not set up", and
-                        nothing renders disabled with a "Soon" badge either:
-                        an unconfigured method is left off the page entirely,
-                        the same way the landing page now handles this list. */}
-                    {hasAlternateSignIn && (
-                      <>
-                        <div className="my-5 flex items-center gap-3">
-                          <div className="h-px flex-1 bg-border" />
-                          <span className="text-[11px] text-muted-foreground">or continue with</span>
-                          <div className="h-px flex-1 bg-border" />
-                        </div>
-
-                        {social.length > 0 && (
-                          <div className="grid gap-2">
-                            {social.map((s) => (
-                              <button
-                                key={s.method}
-                                disabled={!agreed}
-                                onClick={() => wallet.connectEmbeddedOAuth(s.method)}
-                                title={`Continue with ${s.label}`}
-                                className={glassSignInRow}
-                              >
-                                <SignInMark method={s.method} />
-                                <span className="flex-1">Continue with {s.label}</span>
-                                <ArrowRight size={14} className="shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {emailAvailable && (
-                          <div className="mt-2 rounded-xl border border-border bg-background p-1.5">
-                            <div className="flex items-center gap-2.5 px-1.5 py-1">
-                              <SignInMark method="email" />
-                              <input
-                                type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                                placeholder="you@example.com" disabled={!agreed}
-                                className="w-full bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:text-sm"
-                              />
-                            </div>
-                            <button
-                              onClick={sendCode} disabled={!email.includes("@") || pending === "email" || !agreed}
-                              className="mt-1 flex w-full items-center justify-center gap-2 rounded-[10px] border border-border bg-input/40 px-4 py-2.5 text-sm font-medium text-foreground transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                              {pending === "email" ? <Loader2 size={15} className="animate-spin" /> : <>Continue with Email <ArrowRight size={14} /></>}
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    )}
-
-                    {/* Item 10 — external wallet, clearly secondary. */}
-                    <div className="mt-5 rounded-xl border border-border/70 bg-input/20 px-3.5 py-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-medium text-foreground">Already have a wallet?</p>
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">MetaMask, Rabby, Backpack and more.</p>
-                        </div>
-                        <Link
-                          href="/connect"
-                          className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
-                        >
-                          Connect
-                        </Link>
-                      </div>
-                    </div>
-
-                    {/* Item 7 — terms, elegant and unobtrusive. */}
-                    <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                      <input
-                        type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)}
-                        className="mt-px h-3.5 w-3.5 shrink-0 rounded border-border bg-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      />
-                      <span>
-                        I agree to PayAI&apos;s{" "}
-                        <Link href="/terms" target="_blank" className="text-primary-ink hover:underline">Terms of Service</Link>{" "}
-                        and <Link href="/privacy" target="_blank" className="text-primary-ink hover:underline">Privacy Policy</Link>.
-                      </span>
-                    </label>
-
-                    {error && <p className="mt-3 text-center text-xs text-danger">{error}</p>}
-                  </div>
-
-                  {/* The detail, for anyone who wants it before committing. */}
-                  <div className="border-t border-border px-7 py-4 sm:px-8">
-                    {/* Item 5 — collapsible why */}
-                    <button
-                      onClick={() => setShowWhy((v) => !v)}
-                      aria-expanded={showWhy}
-                      className="flex w-full items-center justify-between rounded-lg text-[11px] font-medium text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      Why use a PayAI Wallet?
-                      <ChevronDown size={13} className={`transition-transform duration-200 ${showWhy ? "rotate-180" : ""}`} />
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {showWhy && (
-                        <motion.ul
-                          initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.22, ease: "easeOut" }}
-                          className="overflow-hidden"
-                        >
-                          <div className="mt-2.5 grid gap-1.5">
-                            {whyPoints.map((w) => (
-                              <li key={w} className="flex items-start gap-2 text-[11px] text-muted-foreground">
-                                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary-ink" />
-                                {w}
-                              </li>
-                            ))}
-                          </div>
-                        </motion.ul>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                <div className="text-center">
+                  <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-foreground">
+                    {returning ? "Welcome back" : "Sign in to PayAI"}
+                  </h1>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {returning
+                      ? "Unlock your wallet with the passkey on this device."
+                      : "Your PayAI wallet is secured by a passkey on this device."}
+                  </p>
                 </div>
 
-                <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
-                  <ShieldCheck size={11} /> PayAI never asks for your private key or seed phrase.
-                </p>
+                <div className="mt-8 flex flex-col gap-2.5">
+                  <button
+                    onClick={() => { void openWallet(); }}
+                    disabled={!agreed || !wallet.embeddedSupported}
+                    className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-[10px] border-[1.5px] border-edge bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Fingerprint size={18} aria-hidden className="shrink-0" />
+                    {returning ? "Unlock with passkey" : "Continue with passkey"}
+                  </button>
+                  <p className="text-center text-xs text-muted-foreground">
+                    {returning ? "Face ID, Touch ID or your device PIN." : "New here? The same button creates your wallet."}
+                  </p>
+                  {returning && (
+                    <button
+                      type="button"
+                      onClick={() => { void openWallet({ switchPasskey: true }); }}
+                      disabled={!agreed || wallet.embeddedBusy}
+                      className="mx-auto text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-40"
+                    >
+                      Not this wallet? Use a different passkey
+                    </button>
+                  )}
+                  {!wallet.embeddedSupported && (
+                    <p className="flex items-start gap-1.5 text-xs text-warning">
+                      <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                      This device can&apos;t secure a wallet with a passkey. Connect an existing wallet below.
+                    </p>
+                  )}
+                  <PasskeyEnvNotice env={env} />
+                </div>
+
+                <div aria-hidden className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
+                </div>
+
+                {/* Only the methods this deployment can actually complete.
+                    An unconfigured one is left off the page, never greyed out. */}
+                <div className="flex flex-col gap-2.5">
+                  {social.map((s) => (
+                    <button
+                      key={s.method}
+                      disabled={!agreed}
+                      onClick={() => wallet.connectEmbeddedOAuth(s.method)}
+                      className={OUTLINE_BTN}
+                    >
+                      <SignInMark method={s.method} size={16} />
+                      Continue with {s.label}
+                    </button>
+                  ))}
+
+                  {emailAvailable && (
+                    <div className="flex gap-2">
+                      <label className="sr-only" htmlFor="auth-email">Email</label>
+                      <input
+                        id="auth-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com" disabled={!agreed}
+                        className="min-h-11 min-w-0 flex-1 rounded-[10px] border-[1.5px] border-edge bg-panel px-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
+                      />
+                      <button
+                        onClick={sendCode} disabled={!email.includes("@") || pending === "email" || !agreed}
+                        className={`${OUTLINE_BTN} w-auto shrink-0`}
+                      >
+                        {pending === "email" ? <Loader2 size={15} className="animate-spin" /> : <>Email me a code <ArrowRight size={14} aria-hidden /></>}
+                      </button>
+                    </div>
+                  )}
+
+                  <Link href="/connect" className={OUTLINE_BTN}>
+                    <WalletIcon size={16} aria-hidden className="text-muted-foreground" />
+                    Connect an EVM wallet
+                  </Link>
+                  <p className="text-center text-xs text-muted-foreground">MetaMask, Rabby, Backpack and other wallets that support Monad.</p>
+                </div>
+
+                <label className="mt-7 flex cursor-pointer items-start gap-2.5 text-[13px] leading-[18px] text-muted-foreground">
+                  <input
+                    type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-px h-[18px] w-[18px] shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  <span>
+                    I agree to PayAI&apos;s{" "}
+                    <Link href="/terms" target="_blank" className="text-foreground underline underline-offset-[3px] hover:text-primary-ink">Terms of Service</Link>{" "}
+                    and <Link href="/privacy" target="_blank" className="text-foreground underline underline-offset-[3px] hover:text-primary-ink">Privacy Policy</Link>.
+                  </span>
+                </label>
+
+                {error && <p className="mt-3 text-center text-xs text-danger">{error}</p>}
               </motion.div>
             )}
 
@@ -388,7 +297,7 @@ function AuthFlow() {
               <motion.div
                 key="code" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}
                 transition={{ duration: 0.25 }}
-                className="overflow-hidden rounded-xl frame bg-panel p-8"
+                className="py-2"
               >
                 <button onClick={() => setStep("start")} className="mb-4 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                   <ChevronLeft size={13} /> Back
@@ -417,7 +326,7 @@ function AuthFlow() {
               <motion.div
                 key="wallet" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.3 }}
-                className="overflow-hidden rounded-xl frame bg-panel p-6 sm:p-8"
+                className="py-2"
               >
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Fingerprint size={20} />
@@ -453,7 +362,7 @@ function AuthFlow() {
               <motion.div
                 key="choice" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.3 }}
-                className="overflow-hidden rounded-xl frame bg-panel p-6 sm:p-8"
+                className="py-2"
               >
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Fingerprint size={20} />
@@ -506,7 +415,7 @@ function AuthFlow() {
               <motion.div
                 key="creating" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
                 transition={{ duration: 0.25 }}
-                className="overflow-hidden rounded-xl frame bg-panel px-8 py-14 text-center"
+                className="py-10 text-center"
               >
                 <div className="relative mx-auto mb-6 flex h-16 w-16 items-center justify-center">
                   <motion.span
@@ -537,9 +446,76 @@ function AuthFlow() {
               />
             )}
           </AnimatePresence>
+          </div>
+
+          <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><ShieldCheck size={12} aria-hidden /> PayAI never asks for your seed phrase or private key.</span>
+            <span>© PayAI</span>
+          </footer>
         </div>
+
+        <ExampleReview />
       </div>
     </main>
+  );
+}
+
+const OUTLINE_BTN =
+  "flex min-h-11 w-full items-center justify-center gap-2.5 rounded-[10px] border-[1.5px] border-edge bg-panel px-4 text-sm font-medium text-foreground shadow-[2px_2px_0_0_hsl(var(--edge))] transition-[background-color,transform,box-shadow] duration-150 hover:bg-input active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
+
+/** The purple side panel: one example of what PayAI does, a sentence typed
+ *  in and the payment it turns into, waiting for a passkey. Decorative only. */
+function ExampleReview() {
+  const [amount, setAmount] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setAmount(250), 650);
+    return () => clearTimeout(t);
+  }, []);
+  const rows: [string, ReactNode][] = [
+    ["To", <>design-team.nad<br /><span className="font-mono text-xs text-[#6B6B76]">0x3b9c…a41e</span></>],
+    ["Repeats", "Monthly, first on Jan 1"],
+    ["Network", "Monad"],
+    ["Recipient check", <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#16A34A]" />No known risks</span>],
+  ];
+  return (
+    <aside className="relative hidden min-w-0 flex-[1.05_1_480px] flex-col items-center justify-center gap-12 overflow-hidden rounded-2xl bg-offset p-12 text-white lg:flex">
+      <svg viewBox="0 0 32 32" aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] opacity-[0.12]">
+        <path d="M20.65 6.03 L16 16 L25.97 11.35 A11 11 0 1 1 20.65 6.03 Z" fill="#FFFFFF" />
+      </svg>
+
+      <div aria-hidden className="relative flex w-full max-w-[400px] flex-col gap-3 text-sm text-[#111114]">
+        <div className="auth-rise max-w-[300px] self-end rounded-[14px_14px_4px_14px] border-[1.5px] border-[#111114] bg-white px-3.5 py-2.5 shadow-[4px_4px_0_0_#111114]">
+          Pay design-team.nad 250 USDC on the 1st of every month
+        </div>
+        <div className="auth-rise auth-rise-late rounded-[14px] border-[1.5px] border-[#111114] bg-white p-5 shadow-[6px_6px_0_0_#111114]">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="font-display text-base font-semibold">Review payment</span>
+            <span className="text-xs text-[#6B6B76]">Example</span>
+          </div>
+          <div className="mt-1.5 font-display text-[32px] font-semibold leading-10 tabular-nums text-[#6D28D9]">
+            <CountUp value={amount} decimals={2} /> <span className="text-base text-[#6B6B76]">USDC</span>
+          </div>
+          <div className="mt-3">
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 border-t border-[#E6E6EA] py-2.5">
+                <span className="text-[#6B6B76]">{k}</span>
+                <span className="text-right">{v}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-[#111114] bg-[#7C3AED] font-medium text-white shadow-[2px_2px_0_0_#111114]">
+            <Fingerprint size={16} /> Approve with passkey
+          </div>
+        </div>
+      </div>
+
+      <div className="relative max-w-[400px]">
+        <p className="font-display text-[28px] font-semibold leading-[34px] tracking-[-0.02em]">Write the payment. Sign it yourself.</p>
+        <p className="mt-3 text-[15px] leading-[22px] text-white/85">
+          PayAI turns what you type into a payment on Monad, checks who it goes to, and waits for your passkey before anything moves. It never holds your keys.
+        </p>
+      </div>
+    </aside>
   );
 }
 

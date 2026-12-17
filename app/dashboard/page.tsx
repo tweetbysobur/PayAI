@@ -176,10 +176,32 @@ export default function Dashboard() {
   // saying "nothing here yet".
   const disconnected = !wallet.readAddress && !wallet.isLocked;
 
+  // This month, from this wallet's own history: what went out, how many
+  // settled, and how many of the payments PayAI tried went through.
+  const month = useMemo(() => {
+    const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
+    const rows = history.filter((h) => h.at >= start.getTime() && h.direction !== "in");
+    const settled = rows.filter((h) => h.decision === "executed");
+    const tried = rows.filter((h) => ["executed", "error", "blocked", "refused", "needs_review"].includes(h.decision));
+    const paid: Record<string, number> = {};
+    for (const h of settled) if (h.amount != null && !isSwap(h)) paid[h.token] = (paid[h.token] ?? 0) + h.amount;
+    const checks = {
+      passed: settled.length,
+      held: rows.filter((h) => h.decision === "needs_review").length,
+      blocked: rows.filter((h) => h.decision === "blocked" || h.decision === "refused").length,
+    };
+    return { paid, settled: settled.length, rate: tried.length ? Math.round((settled.length / tried.length) * 100) : null, checks };
+  }, [history]);
+  const paidTokens = Object.entries(month.paid).sort((a, b) => b[1] - a[1]);
+  const checksTotal = month.checks.passed + month.checks.held + month.checks.blocked;
+
+  const btnPrimary = "inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const btnQuiet = "inline-flex h-10 items-center gap-2 rounded-md border-[1.5px] border-edge bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
-    <div className="mx-auto max-w-5xl">
-      {/* Who and where — one quiet line. */}
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:mb-12">
+    <div className="mx-auto max-w-6xl">
+      {/* Who and where, in one quiet line. */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           {wallet.readAddress && (
             <span className="flex min-w-0 items-center gap-2">
@@ -192,42 +214,28 @@ export default function Dashboard() {
         <SyncButton />
       </div>
 
-      {/* 1–3: what PayAI is, and the one thing to do here — tell it. */}
-      <section aria-labelledby="welcome-title" className="mb-10 sm:mb-14">
-        <h1 id="welcome-title" className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">Welcome to PayAI</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Tell PayAI what you want done. It understands your intent, prepares the action, and lets you review it before execution.
-        </p>
-        <div className="mt-6 max-w-3xl">
-          <AskEntry
-            id="intent"
-            hideLabel
-            label="What do you want to do?"
-            placeholder="What do you want to do?"
-          />
+      {/* Ask first: tell PayAI what to do. */}
+      <section aria-labelledby="welcome-title" className="mb-8">
+        <h1 id="welcome-title" className="text-2xl font-semibold text-foreground sm:text-3xl">Overview</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Tell PayAI what you want done. You review every action before it runs.</p>
+        <div className="mt-4 max-w-3xl">
+          <AskEntry id="intent" hideLabel label="Ask PayAI" placeholder="Pay tobi.nad 25 USDC every Friday" />
         </div>
       </section>
 
       {disconnected ? (
         <section aria-labelledby="connect-title" className="rounded-xl frame bg-panel p-6 sm:p-8">
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary-ink"><WalletIcon size={18} aria-hidden /></span>
-          <h2 id="connect-title" className="mt-4 text-lg font-semibold tracking-tight text-foreground">Connect a wallet to get started</h2>
+          <h2 id="connect-title" className="mt-4 text-lg font-semibold text-foreground">Connect a wallet to get started</h2>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            Your balance, recent activity and scheduled payments appear here once a wallet is connected. A PayAI Wallet takes a few seconds and only needs your passkey.
+            Your balance, payments and automations show here once a wallet is connected. A PayAI Wallet takes a few seconds and only needs your passkey.
           </p>
-          <Link href="/auth" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Connect wallet <ArrowRight size={14} aria-hidden />
-          </Link>
+          <Link href="/auth" className={`mt-5 ${btnPrimary}`}>Connect wallet <ArrowRight size={14} aria-hidden /></Link>
         </section>
       ) : (<>
-      {/* 4: only what genuinely needs the person. */}
-      <section aria-labelledby="attention-title" className="mb-8 sm:mb-10">
-        <SectionHeader id="attention-title" title="Needs attention" />
-        {!loaded ? (
-          <SkeletonRows rows={1} />
-        ) : attention.length === 0 ? (
-          <StatusIndicator tone="neutral" label="Nothing needs your attention." className="text-sm" />
-        ) : (
+      {attention.length > 0 && (
+        <section aria-labelledby="attention-title" className="mb-6">
+          <h2 id="attention-title" className="sr-only">Needs attention</h2>
           <ul className="divide-y divide-border rounded-xl frame bg-panel">
             {attention.map((item) => (
               <li key={item.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
@@ -238,63 +246,136 @@ export default function Dashboard() {
                 </div>
                 {item.action && (item.action.href
                   ? <Link href={item.action.href} className="inline-flex h-8 shrink-0 items-center rounded-md border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{item.action.label}</Link>
-                  : <button type="button" disabled={busy} onClick={item.action.onClick} className="inline-flex h-8 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{item.action.label}</button>)}
+                  : <button type="button" disabled={busy} onClick={item.action.onClick} className="inline-flex h-8 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{item.action.label}</button>)}
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
-      {/* 5–6: what happened, what's next. */}
-      <div className="mb-8 grid gap-8 sm:mb-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section aria-labelledby="recent-title" className="min-w-0">
-          <SectionHeader id="recent-title" title="Recent activity" href="/dashboard/transactions" />
-          <div className="border-y border-border">
-            {!loaded ? (
-              <div className="py-4"><SkeletonRows rows={4} /></div>
-            ) : history.length === 0 ? (
-              <EmptyState
-                compact
-                title="No activity yet"
-                hint="Payments, swaps and deposits show up here once they settle on Monad."
-              />
+      {/* Wallet balance and this month, side by side. */}
+      <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section aria-labelledby="wallet-title" className="min-w-0 rounded-xl frame bg-panel p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="wallet-title" className="text-sm font-medium text-muted-foreground">Wallet balance</h2>
+              <div className="figure mt-1 text-3xl font-semibold sm:text-4xl">
+                {!wallet.readAddress ? "—"
+                  : portfolio.loading && portfolio.holdings.length === 0 ? <Skeleton className="h-9 w-40" />
+                  : portfolio.totalUsd >= 1 ? <CountUp value={portfolio.totalUsd} decimals={2} prefix="$" />
+                  : formatUsd(portfolio.totalUsd) ?? "—"}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                On Monad{unpriced > 0 ? `, not counting ${unpriced} unpriced asset${unpriced === 1 ? "" : "s"}` : ""}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/dashboard/payments" className={btnPrimary}><ArrowUpRight size={14} aria-hidden /> Send</Link>
+              {wallet.readAddress && (
+                <button type="button" onClick={() => setReceiveOpen(true)} className={btnQuiet}><ArrowDownLeft size={14} aria-hidden /> Receive</button>
+              )}
+            </div>
+          </div>
+          <div className="mt-5 border-t border-border">
+            {!wallet.readAddress ? (
+              <EmptyState compact title="No wallet connected" action={{ label: "Connect", href: "/auth" }} />
+            ) : portfolio.loading && portfolio.holdings.length === 0 ? (
+              <div className="py-4"><SkeletonRows rows={2} /></div>
+            ) : topHoldings.length === 0 ? (
+              <EmptyState compact title="No assets yet" hint="Add MON or USDC with Receive, then tell PayAI who to pay." />
             ) : (
               <ul className="divide-y divide-border">
-                {history.slice(0, 6).map((h, i) => {
-                  const d = DECISION[h.decision] ?? { label: h.decision, tone: "neutral" as const };
-                  const swap = isSwap(h);
-                  const received = h.direction === "in";
-                  return (
-                    <ActivityRow
-                      key={`${h.at}-${i}`}
-                      icon={received ? ArrowDownLeft : swap ? ArrowLeftRight : ArrowUpRight}
-                      title={received ? "Deposit received" : h.direction === "out" ? "Sent outside PayAI" : swap ? (h.summary || "Swap") : <>To {h.domain ?? short(h.recipient)}</>}
-                      status={d}
-                      meta={timeAgo(h.at)}
-                      amount={h.amount != null ? <>{received ? "+" : ""}{h.amount} <span className="text-xs font-normal text-muted-foreground">{h.token}</span></> : "—"}
-                      receipt={h.txHash && h.explorerUrl ? { href: h.explorerUrl, label: short(h.txHash) } : null}
-                    />
-                  );
-                })}
+                {topHoldings.map((h) => (
+                  <li key={h.address} className="flex items-center gap-3 py-2.5">
+                    <TokenLogo token={h.symbol} logoURI={h.logoURI} size={24} />
+                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{h.symbol}</p>
+                    <p className="shrink-0 text-sm tabular-nums text-foreground">{formatBalance(h.balance)}</p>
+                    <p className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{formatUsd(h.valueUsd) ?? "—"}</p>
+                  </li>
+                ))}
               </ul>
             )}
+            <div className="pt-2 text-right">
+              <Link href="/dashboard/wallets" className="rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">All assets</Link>
+            </div>
           </div>
         </section>
 
-        <section aria-labelledby="next-title" className="min-w-0">
-          <SectionHeader id="next-title" title="Coming up" href="/dashboard/automations" linkLabel="Automations" />
-          <div className="border-y border-border">
+        <section aria-labelledby="month-title" className="min-w-0 rounded-xl frame bg-panel p-5 sm:p-6">
+          <h2 id="month-title" className="text-sm font-medium text-muted-foreground">This month</h2>
+          {!loaded ? <div className="mt-4"><SkeletonRows rows={3} /></div> : (
+            <dl className="mt-3 divide-y divide-border">
+              <div className="py-3">
+                <dt className="text-xs text-muted-foreground">Paid out</dt>
+                <dd className="figure mt-1 text-2xl font-semibold">
+                  {paidTokens.length === 0 ? "0" : <><CountUp value={paidTokens[0][1]} decimals={2} /> <span className="text-sm font-medium">{paidTokens[0][0]}</span></>}
+                </dd>
+                {paidTokens.length > 1 && <p className="mt-0.5 text-xs text-muted-foreground">and {paidTokens.slice(1).map(([t, v]) => `${v.toFixed(2)} ${t}`).join(", ")}</p>}
+              </div>
+              <div className="flex items-baseline justify-between gap-3 py-3">
+                <dt className="text-sm text-muted-foreground">Payments settled</dt>
+                <dd className="figure text-lg font-semibold"><CountUp value={month.settled} /></dd>
+              </div>
+              <div className="py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-sm text-muted-foreground">Success rate</dt>
+                  <dd className="figure text-lg font-semibold">{month.rate == null ? "—" : `${month.rate}%`}</dd>
+                </div>
+                {month.rate != null && (
+                  <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-input">
+                    <div className="grow-bar h-full rounded-full bg-primary" style={{ width: `${month.rate}%` }} />
+                  </div>
+                )}
+              </div>
+            </dl>
+          )}
+        </section>
+      </div>
+
+      {/* What happened, what's next, and what the checks caught. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section aria-labelledby="recent-title" className="min-w-0 rounded-xl frame bg-panel p-5 sm:p-6">
+          <SectionHeader id="recent-title" title="Recent transactions" href="/dashboard/transactions" />
+          {!loaded ? (
+            <div className="py-2"><SkeletonRows rows={4} /></div>
+          ) : history.length === 0 ? (
+            <EmptyState compact title="No payments yet" hint="Add funds with Receive, then tell PayAI who to pay in the box above. Each payment settles on Monad in seconds." />
+          ) : (
+            <ul className="divide-y divide-border">
+              {history.slice(0, 6).map((h, i) => {
+                const d = DECISION[h.decision] ?? { label: h.decision, tone: "neutral" as const };
+                const swap = isSwap(h);
+                const received = h.direction === "in";
+                return (
+                  <ActivityRow
+                    key={`${h.at}-${i}`}
+                    icon={received ? ArrowDownLeft : swap ? ArrowLeftRight : ArrowUpRight}
+                    title={received ? "Deposit received" : h.direction === "out" ? "Sent outside PayAI" : swap ? (h.summary || "Swap") : <>To {h.domain ?? short(h.recipient)}</>}
+                    status={d}
+                    meta={when(h.at)}
+                    amount={h.amount != null ? <>{received ? "+" : ""}{h.amount} <span className="text-xs font-normal text-muted-foreground">{h.token}</span></> : "—"}
+                    receipt={h.txHash && h.explorerUrl ? { href: h.explorerUrl, label: short(h.txHash) } : null}
+                  />
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-labelledby="next-title" className="rounded-xl frame bg-panel p-5 sm:p-6">
+            <SectionHeader id="next-title" title="Next automations" href="/dashboard/automations" linkLabel="Manage" />
             {!loaded ? (
-              <div className="py-4"><SkeletonRows rows={2} /></div>
+              <SkeletonRows rows={2} />
             ) : upcoming.length === 0 ? (
-              <EmptyState compact title="Nothing scheduled" hint="Scheduled and recurring actions show up here." />
+              <EmptyState compact title="No automations yet" hint="Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time." action={{ label: "Create an automation", href: "/dashboard/automations" }} />
             ) : (
               <ul className="divide-y divide-border">
                 {upcoming.slice(0, 4).map((a) => (
                   <li key={a.id} className="py-3">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="min-w-0 truncate text-sm text-foreground">{a.purpose || "Automation"}</p>
-                      <p className="shrink-0 text-sm font-medium tabular-nums text-foreground">{a.amount} <span className="text-xs font-normal text-muted-foreground">{a.token}</span></p>
+                      <p className="min-w-0 truncate text-sm font-medium text-foreground">{a.purpose || "Automation"}</p>
+                      <p className="figure shrink-0 text-sm font-semibold">{a.amount} <span className="text-xs font-normal">{a.token}</span></p>
                     </div>
                     <div className="mt-0.5 flex min-w-0 items-center gap-x-2 text-xs text-muted-foreground">
                       <StatusIndicator tone={a.status === "executing" ? "pending" : "neutral"} label={a.status === "executing" ? "Running now" : when(a.nextRun)} className="shrink-0" />
@@ -304,55 +385,29 @@ export default function Dashboard() {
                 ))}
               </ul>
             )}
-          </div>
-        </section>
-      </div>
+          </section>
 
-      {/* 7: supporting wallet information — last, and compact. */}
-      <section aria-labelledby="wallet-title">
-        <SectionHeader id="wallet-title" title="Wallet" href="/dashboard/wallets" linkLabel="All assets" />
-        <div className="rounded-xl frame bg-panel">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Balance</p>
-              <div className="figure mt-0.5 text-2xl font-semibold sm:text-3xl">
-                {!wallet.readAddress ? "—"
-                  : portfolio.loading && portfolio.holdings.length === 0 ? <Skeleton className="h-6 w-24" />
-                  : portfolio.totalUsd != null && Number.isFinite(portfolio.totalUsd) && portfolio.totalUsd >= 1
-                    ? <CountUp value={portfolio.totalUsd} decimals={2} prefix="$" />
-                    : formatUsd(portfolio.totalUsd) ?? "—"}
-              </div>
-              {unpriced > 0 && <p className="text-xs text-muted-foreground">Excludes {unpriced} unpriced asset{unpriced === 1 ? "" : "s"}</p>}
-            </div>
-            {wallet.readAddress && (
-              <button type="button" onClick={() => setReceiveOpen(true)} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm text-foreground transition-colors hover:bg-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <ArrowDownLeft size={14} aria-hidden /> Receive
-              </button>
-            )}
-          </div>
-          <div className="px-4">
-            {!wallet.readAddress ? (
-              <EmptyState compact title="No wallet connected" action={{ label: "Connect", href: "/auth" }} />
-            ) : portfolio.loading && portfolio.holdings.length === 0 ? (
-              <div className="py-4"><SkeletonRows rows={2} /></div>
-            ) : topHoldings.length === 0 ? (
-              <EmptyState compact title="No assets yet" hint="Deposit MON or USDC to this wallet to fund execution." />
+          <section aria-labelledby="checks-title" className="rounded-xl frame bg-panel p-5 sm:p-6">
+            <SectionHeader id="checks-title" title="Payment checks" href="/dashboard/compliance" linkLabel="This month" />
+            {!loaded ? <SkeletonRows rows={2} /> : checksTotal === 0 ? (
+              <EmptyState compact title="Nothing screened yet" hint="Every payment is checked before it goes out. Results show here." />
             ) : (
               <ul className="divide-y divide-border">
-                {topHoldings.map((h) => (
-                  <li key={h.address} className="flex items-center gap-3 py-2.5">
-                    <TokenLogo token={h.symbol} logoURI={h.logoURI} size={24} />
-                    <p className="min-w-0 flex-1 truncate text-sm text-foreground">{h.symbol}</p>
-                    <p className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatBalance(h.balance)}</p>
-                    <p className="w-20 shrink-0 text-right text-sm tabular-nums text-foreground">{formatUsd(h.valueUsd) ?? "—"}</p>
+                {[
+                  { label: "Passed", n: month.checks.passed, tone: "success" as const },
+                  { label: "Held for review", n: month.checks.held, tone: "pending" as const },
+                  { label: "Blocked", n: month.checks.blocked, tone: "danger" as const },
+                ].map((c) => (
+                  <li key={c.label} className="flex items-center justify-between gap-3 py-2.5">
+                    <StatusIndicator tone={c.tone} label={c.label} className="text-sm" />
+                    <span className="figure text-sm font-semibold">{c.n}</span>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </section>
         </div>
-      </section>
-
+      </div>
       </>)}
 
       <ReceiveModal open={receiveOpen} onClose={() => setReceiveOpen(false)} />

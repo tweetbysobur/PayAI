@@ -4,17 +4,16 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { motion } from "motion/react";
 import {
   AlertTriangle, CalendarClock, CheckCircle2, ExternalLink,
-  Plus, ShieldCheck, X, Search, Users, Vault, LifeBuoy,
+  Plus, ShieldCheck, X, Users, Vault, LifeBuoy,
 } from "lucide-react";
 import { encodeFunctionData, type Hex } from "viem";
-import { Button, Input, SkeletonRows } from "@/components/ui";
+import { Button, CountUp, Input, SkeletonRows } from "@/components/ui";
 import { TokenLogo } from "@/components/TokenLogo";
 import { PageHeader, SectionHeader, StatusIndicator, EmptyState as PEmptyState } from "@/components/dashboard/primitives";
 import { STOPPED_LABEL } from "@/lib/hooks/stoppedPayments";
 
 /** A run's recorded outcome, in words. */
 const RUN_LABEL: Record<string, string> = { executed: "Sent", partial: "Partly sent", needs_review: STOPPED_LABEL, blocked: "Blocked", refused: "Declined", error: "Failed" };
-import { AskEntry } from "@/components/dashboard/AskEntry";
 import { useToast } from "@/components/Toast";
 import { useWalletService as useWallet } from "@/lib/wallet-service/WalletServiceContext";
 import type { WalletState } from "@/lib/wallet/useWallet";
@@ -26,9 +25,9 @@ import { AUTOMATION_VAULT_ABI } from "@/lib/monad/abi";
 import { MONAD_EXPLORER } from "@/lib/monad/public";
 import { ReservationRecovery } from "@/components/dashboard/ReservationRecovery";
 import { TemplatePicker } from "@/components/dashboard/TemplatePicker";
-import { TEMPLATE_CATEGORIES, findTemplate, canLaunchWorkflow, type AutomationTemplate, type TemplateCategory } from "@/lib/automation/templates";
+import { findTemplate, canLaunchWorkflow, type AutomationTemplate, type TemplateCategory } from "@/lib/automation/templates";
 import { AutomationCreator } from "@/components/dashboard/AutomationCreator";
-import { AutomationCard, bulkStats, displayStatus } from "@/components/dashboard/AutomationCard";
+import { bulkStats, displayStatus } from "@/components/dashboard/AutomationCard";
 // Automation types, helpers, and the creation wizard were extracted verbatim
 // into automationShared / AutomationCreator so Ask PayAI can mount the same
 // creator. This page imports them back and uses them exactly as before —
@@ -109,6 +108,8 @@ export default function AutomationsPage() {
   const [modeFilter, setModeFilter] = useState<FundingMode | "all">("all");
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [listFilter, setListFilter] = useState<ListFilter>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Needed at page level (not just in the creator) so a Reserved Funds
    *  automation can offer a refund — the vault address lives here. */
   const [vaultConfig, setVaultConfig] = useState<OnchainConfig | null>(null);
@@ -448,85 +449,39 @@ export default function AutomationsPage() {
   const active = visibleAutomations.filter((a) => a.status === "active" || a.status === "scheduled" || a.status === "executing");
   const upcoming = active.slice().sort((a, b) => a.nextRun - b.nextRun).slice(0, 5);
   const runs = visibleAutomations.flatMap((a) => a.runs.map((run) => ({ ...run, automation: a }))).sort((a, b) => b.at - a.at);
-  const others = visibleAutomations.filter((a) => !(a.status === "active" || a.status === "scheduled" || a.status === "executing"));
+
+  // Page totals, from the automations' own recorded runs only.
+  const allRuns = automations.flatMap((a) => a.runs.map((r) => ({ ...r, token: a.token, amount: a.amount })));
+  const okRuns = allRuns.filter((r) => r.decision === "executed").length;
+  const attemptedRuns = allRuns.filter((r) => ["executed", "error", "blocked", "needs_review", "partial"].includes(r.decision)).length;
+  const totalGas = allRuns.reduce((sum, r) => sum + (r.decision === "executed" ? r.gasFee ?? 0 : 0), 0);
+  const paidTotals = Object.entries(
+    allRuns.filter((r) => r.decision === "executed").reduce<Record<string, number>>((m, r) => ({ ...m, [r.token]: (m[r.token] ?? 0) + r.amount }), {}),
+  ).sort((x, y) => y[1] - x[1]);
+  const pausedCount = automations.filter((a) => a.status === "paused").length;
+  const listed = visibleAutomations.filter((a) =>
+    listFilter === "all" ? true
+      : listFilter === "running" ? a.status === "active" || a.status === "scheduled" || a.status === "executing"
+        : listFilter === "paused" ? a.status === "paused" || a.status === "failed"
+          : a.status === "completed" || a.status === "cancelled");
+  const selected = listed.find((a) => a.id === selectedId) ?? listed[0] ?? null;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
-      <div>
-        <PageHeader
-          title="Automations"
-          description="Manage what PayAI has scheduled: what runs, when, who it affects, and what happened."
-          actions={wallet.address ? (
-            <>
-              <Button variant="secondary" onClick={() => setBulkOpen(true)} className="inline-flex items-center gap-2 text-sm">
-                <Users size={15} /> Bulk payment
-              </Button>
-              <Button variant="secondary" onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 text-sm">
-                <Plus size={15} /> From a template
-              </Button>
-            </>
-          ) : undefined}
-        />
-        {/* Intent first: describe it, Ask PayAI plans it and opens the same
-            automation creator this page uses — no second automation system. */}
-        <div className="max-w-3xl">
-          <AskEntry id="automate-intent" label="Automate with intent" placeholder="Describe an automation, e.g. send 20 USDC to name.nad every Friday" />
-        </div>
-      </div>
-
-      {automations.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1 sm:flex-none">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search recipient, template, wallet, or tx hash…"
-              className="w-full rounded-lg border border-border bg-input py-1.5 pl-8 pr-3 text-base text-foreground outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring sm:w-64 sm:text-xs"
-            />
-          </div>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as Status | "all")} className="rounded-lg border border-border bg-input px-2.5 py-1.5 text-base text-foreground outline-none sm:text-xs">
-            <option value="all">All statuses</option>
-            {(["active", "scheduled", "executing", "paused", "completed", "cancelled", "failed"] as Status[]).map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <select value={tokenFilter} onChange={(e) => setTokenFilter(e.target.value)} className="rounded-lg border border-border bg-input px-2.5 py-1.5 text-base text-foreground outline-none sm:text-xs">
-            <option value="all">All tokens</option>
-            {availableTokens.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <select value={modeFilter} onChange={(e) => setModeFilter(e.target.value as FundingMode | "all")} className="rounded-lg border border-border bg-input px-2.5 py-1.5 text-base text-foreground outline-none sm:text-xs">
-            <option value="all">All execution modes</option>
-            <option value="wallet">Wallet Automation</option>
-            <option value="reserved">Reserved Funds</option>
-          </select>
-          <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value as typeof dateFilter)} className="rounded-lg border border-border bg-input px-2.5 py-1.5 text-base text-foreground outline-none sm:text-xs">
-            <option value="all">Any date created</option>
-            <option value="today">Last 24 hours</option>
-            <option value="week">Last 7 days</option>
-            <option value="month">Last 30 days</option>
-          </select>
-        </div>
-      )}
-
-      {automations.some((a) => a.templateCategory) && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">Filter by template:</span>
-          <button
-            onClick={() => setCategoryFilter("all")}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${categoryFilter === "all" ? "border-primary/50 bg-primary/10 text-primary-ink" : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"}`}
-          >
-            All
-          </button>
-          {TEMPLATE_CATEGORIES.filter((c) => c.id !== "custom" && automations.some((a) => a.templateCategory === c.id)).map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCategoryFilter(c.id)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${categoryFilter === c.id ? "border-primary/50 bg-primary/10 text-primary-ink" : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"}`}
-            >
-              {c.emoji} {c.label}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        title="Automations"
+        description="Pay someone on a schedule in USDC or MON. You sign once, and PayAI checks and sends each payment on Monad."
+        actions={wallet.address ? (
+          <>
+            <Button variant="secondary" onClick={() => setBulkOpen(true)} className="inline-flex items-center gap-2 text-sm">
+              <Users size={15} aria-hidden /> Bulk payment
+            </Button>
+            <Button onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 text-sm">
+              <Plus size={15} aria-hidden /> New automation
+            </Button>
+          </>
+        ) : undefined}
+      />
 
       {/* Recoverable reserved funds. Surfaced at the very top, above the
           metrics, because money sitting in the vault after an automation
@@ -604,100 +559,128 @@ export default function AutomationsPage() {
       )}
 
       {!wallet.address ? (
-        <div className="border-y border-border">
+        <div className="rounded-xl frame bg-panel">
           <PEmptyState title="Connect your wallet" hint="Automations belong to your wallet. Connect it to see and manage yours." action={{ label: "Connect", href: "/auth" }} />
         </div>
       ) : loading ? (
-        <div className="border-y border-border py-4"><SkeletonRows rows={4} /></div>
+        <div className="rounded-xl frame bg-panel p-5"><SkeletonRows rows={4} /></div>
       ) : automations.length === 0 && runs.length === 0 ? (
-        /* Nothing at all yet: say it once, not once per section. */
-        <div className="border-y border-border">
-          <PEmptyState title="No automations yet." hint="Describe one above and PayAI will set it up for your approval. Scheduled runs and their receipts show up here." />
+        <div className="rounded-xl frame bg-panel">
+          <PEmptyState title="No automations yet" hint="Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time." action={{ label: "New automation", onClick: () => setPickerOpen(true) }} />
         </div>
       ) : (
         <>
-          {/* What is scheduled to happen. */}
-          {upcoming.length > 0 && (
-          <section aria-labelledby="coming-up">
-            <SectionHeader id="coming-up" title="Coming up" />
-            <div className="rounded-xl frame bg-panel px-4">
-              {(
-                <ul className="divide-y divide-border">
-                  {upcoming.map((a) => (
-                    <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-                      <p className="min-w-0 truncate text-sm text-foreground">{a.purpose ?? a.memo ?? "Automation"} <span className="text-muted-foreground">· {money(a.amount, a.token)}</span></p>
-                      <p className="shrink-0 text-xs tabular-nums text-muted-foreground">{new Date(a.nextRun).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
-                    </li>
+          {/* The four numbers that say how automations are doing. */}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <StatTile label="Running" value={<CountUp value={active.length} />} note={`${pausedCount} paused`} />
+            <StatTile
+              label="Paid by automations"
+              value={paidTotals.length === 0 ? "0" : <><CountUp value={paidTotals[0][1]} decimals={2} /> <span className="text-sm font-medium">{paidTotals[0][0]}</span></>}
+              note={paidTotals.length > 1 ? `and ${paidTotals.slice(1).map(([t, v]) => `${v.toFixed(2)} ${t}`).join(", ")}, all time` : "all time"}
+            />
+            <StatTile
+              label="Went through"
+              value={attemptedRuns === 0 ? "—" : `${okRuns} of ${attemptedRuns}`}
+              bar={attemptedRuns === 0 ? null : Math.round((okRuns / attemptedRuns) * 100)}
+            />
+            <StatTile
+              label="Network fees"
+              value={<>{totalGas.toFixed(4)} <span className="text-sm font-medium">MON</span></>}
+              note={okRuns > 0 ? `about ${(totalGas / okRuns).toFixed(4)} MON a run` : "none yet"}
+            />
+          </div>
+
+          {upcoming[0] && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl frame bg-panel px-4 py-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink"><CalendarClock size={16} aria-hidden /></span>
+              <p className="min-w-0 flex-1 basis-60 text-sm text-foreground">
+                Next payment: <strong className="font-semibold">{upcoming[0].purpose ?? upcoming[0].memo ?? "Automation"}</strong>,{" "}
+                <span className="figure font-semibold">{money(upcoming[0].amount, upcoming[0].token)}</span> to {upcoming[0].domain ?? short(upcoming[0].recipient)} on {whenLong(upcoming[0].nextRun)}.
+              </p>
+              <span className="shrink-0 rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground">
+                {upcoming[0].fundingMode === "reserved" ? "Funds already set aside" : "Paid from your wallet"}
+              </span>
+            </div>
+          )}
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <section aria-labelledby="your-automations" className="min-w-0 rounded-xl frame bg-panel p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h2 id="your-automations" className="text-sm font-semibold text-foreground">Your automations</h2>
+                <div role="group" aria-label="Filter" className="flex gap-0.5 rounded-lg border border-border p-0.5">
+                  {LIST_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={listFilter === f.id}
+                      onClick={() => setListFilter(f.id)}
+                      className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${listFilter === f.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {f.label}
+                    </button>
                   ))}
+                </div>
+              </div>
+              {listed.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">Nothing here right now.</p>
+              ) : (
+                <ul className="-mx-2">
+                  {listed.map((a) => {
+                    const st = displayStatus(a);
+                    const on = selected?.id === a.id;
+                    return (
+                      <li key={a.id}>
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setSelectedId(a.id)}
+                          className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto_7.5rem] ${on ? "bg-primary/10" : "hover:bg-input"}`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium text-foreground">{a.purpose ?? a.memo ?? "Automation"}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{a.recipients?.length ? `${a.recipients.length} recipients` : a.domain ?? short(a.recipient)} · {cadenceLabel(a)}</span>
+                          </span>
+                          <span className="text-right">
+                            <span className="figure block text-sm font-semibold">{money(a.amount, a.token)}</span>
+                            <span className="block text-xs text-muted-foreground">{a.fundingMode === "reserved" ? "Set aside" : "From wallet"}</span>
+                          </span>
+                          <span className="col-span-2 flex items-center justify-between gap-2 text-xs sm:col-span-1 sm:block sm:text-right">
+                            <StatusIndicator tone={TONE[st.tone]} label={cap(st.label)} className="sm:justify-end" />
+                            <span className="block text-muted-foreground">{a.status === "completed" || a.status === "cancelled" ? "Ended" : whenShort(a.nextRun)}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
-            </div>
-          </section>
-          )}
-
-          {/* Everything PayAI runs on a schedule for this wallet. */}
-          <section aria-labelledby="running">
-            <SectionHeader id="running" title="Running" right={active.length > 0 ? <span className="text-xs tabular-nums text-muted-foreground">{active.length}</span> : undefined} />
-            {active.length === 0 ? (
-              <div className="border-y border-border">
-                <PEmptyState compact title="Nothing is running." hint="Describe an automation above and PayAI will set it up for your approval." />
-              </div>
-            ) : (
-              <ul className="space-y-2">
-                {active.map((a) => (
-                  <li key={a.id}>
-                    <AutomationCard
-                      automation={a} busy={busy === a.id} onAction={action}
-                      onView={() => setViewing(a)}
-                      onEdit={() => setEditing(a)}
-                      onDuplicate={() => {
-                        setDuplicateSeed({
-                          ...a,
-                          templateId: a.templateId ?? undefined,
-                          templateCategory: (a.templateCategory as TemplateCategory | null) ?? undefined,
-                        });
-                        setCreatorOpen(true);
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Paused, failed and finished automations — previously not listed
-              anywhere on the page, so a paused one could only be found by
-              filtering. Same card, same actions. */}
-          {others.length > 0 && (
-            <section aria-labelledby="stopped">
-              <SectionHeader id="stopped" title="Paused and finished" right={<span className="text-xs text-muted-foreground">{others.length}</span>} />
-              <ul className="space-y-2">
-                {others.map((a) => (
-                  <li key={a.id}>
-                    <AutomationCard
-                      automation={a} busy={busy === a.id} onAction={action}
-                      onView={() => setViewing(a)}
-                      onEdit={() => setEditing(a)}
-                      onDuplicate={() => {
-                        setDuplicateSeed({
-                          ...a,
-                          templateId: a.templateId ?? undefined,
-                          templateCategory: (a.templateCategory as TemplateCategory | null) ?? undefined,
-                        });
-                        setCreatorOpen(true);
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
             </section>
-          )}
 
-          {/* What happened. */}
+            {selected && (
+              <AutomationPanel
+                key={selected.id}
+                a={selected}
+                busy={busy === selected.id}
+                onAction={action}
+                onView={() => setViewing(selected)}
+                onEdit={() => setEditing(selected)}
+                onDuplicate={() => {
+                  setDuplicateSeed({
+                    ...selected,
+                    templateId: selected.templateId ?? undefined,
+                    templateCategory: (selected.templateCategory as TemplateCategory | null) ?? undefined,
+                  });
+                  setCreatorOpen(true);
+                }}
+              />
+            )}
+          </div>
+
+          {/* Every run across all automations, with its receipt. */}
           <section aria-labelledby="automation-activity">
-            <SectionHeader id="automation-activity" title="What happened" right={runs.length > 0 ? <span className="text-xs text-muted-foreground">{runs.length} run{runs.length === 1 ? "" : "s"}</span> : undefined} />
+            <SectionHeader id="automation-activity" title="All runs" right={runs.length > 0 ? <span className="text-xs text-muted-foreground">{runs.length} run{runs.length === 1 ? "" : "s"}</span> : undefined} />
             {runs.length === 0
-              ? <div className="border-y border-border"><PEmptyState compact title="No runs yet." hint="Every run appears here with its onchain receipt, whether it was sent, blocked or failed." /></div>
+              ? <div className="rounded-xl frame bg-panel"><PEmptyState compact title="No runs yet." hint="Every run appears here with its onchain receipt, whether it was sent, blocked or failed." /></div>
               : <div className="rounded-xl frame bg-panel px-4 py-4"><ActivityFeed runs={runs} /></div>}
           </section>
         </>
@@ -718,6 +701,143 @@ export default function AutomationsPage() {
         onSaved={() => { setEditing(null); load(); }}
       />
     </div>
+  );
+}
+
+const LIST_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "running", label: "Running" },
+  { id: "paused", label: "Paused" },
+  { id: "finished", label: "Finished" },
+] as const;
+type ListFilter = (typeof LIST_FILTERS)[number]["id"];
+
+const TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "pending"> = {
+  success: "success", warning: "warning", danger: "danger", neutral: "neutral", primary: "pending",
+};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const whenShort = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const whenLong = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(", ", " at ");
+
+function StatTile({ label, value, note, bar }: { label: string; value: ReactNode; note?: string; bar?: number | null }) {
+  return (
+    <section className="min-w-0 rounded-xl frame bg-panel p-4">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="figure mt-1.5 truncate text-2xl font-semibold">{value}</p>
+      {bar != null ? (
+        <div aria-hidden className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-input">
+          <div className="grow-bar h-full rounded-full bg-primary" style={{ width: `${bar}%` }} />
+        </div>
+      ) : note ? <p className="mt-1 truncate text-xs text-muted-foreground">{note}</p> : null}
+    </section>
+  );
+}
+
+/** The selected automation: what it pays, to whom, when, and the controls. */
+function AutomationPanel({ a, busy, onAction, onView, onEdit, onDuplicate }: {
+  a: Automation;
+  busy: boolean;
+  onAction: (id: string, action: "pause" | "resume" | "cancel" | "delete" | "skip_next" | "execute_now") => void;
+  onView: () => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const st = displayStatus(a);
+  const finished = a.status === "completed" || a.status === "cancelled";
+  const isBulk = !!a.recipients?.length;
+  const live = a.status === "active" || a.status === "scheduled";
+  const ends = a.endCondition?.type === "after_count"
+    ? `After ${a.endCondition.totalRuns} payments (${a.runsCompleted} done)`
+    : a.endCondition?.type === "until_date"
+      ? `On ${new Date(a.endCondition.untilMs).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
+      : a.cadence === "once" ? "After this payment" : "When you cancel it";
+  const ghost = "inline-flex h-9 items-center justify-center rounded-md border-[1.5px] border-edge bg-panel px-3 text-sm font-medium text-foreground transition-colors hover:bg-input disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <section aria-label={a.purpose ?? "Automation"} className="min-w-0 rounded-xl frame bg-panel p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg font-semibold text-foreground">{a.purpose ?? a.memo ?? "Automation"}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{cadenceLabel(a)} · {a.fundingMode === "reserved" ? "Set aside" : "From wallet"}</p>
+        </div>
+        <StatusIndicator tone={TONE[st.tone]} label={cap(st.label)} className="shrink-0 text-xs" />
+      </div>
+      <p className="figure mt-3 text-3xl font-semibold"><CountUp value={a.amount} decimals={a.amount % 1 ? 2 : 0} /> <span className="text-base font-medium text-muted-foreground">{a.token}</span></p>
+
+      {a.lastError && (a.status === "failed" || a.failureCount > 0) && (
+        <p className="mt-3 rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
+          <span className="font-medium">Last run didn&apos;t go through.</span> {a.lastError}
+        </p>
+      )}
+
+      <dl className="mt-4 divide-y divide-border border-y border-border text-sm">
+        <div className="flex justify-between gap-4 py-2.5">
+          <dt className="text-muted-foreground">To</dt>
+          <dd className="min-w-0 text-right">
+            {isBulk ? `${a.recipients!.length} recipients` : <>
+              <span className="block truncate text-foreground">{a.domain ?? short(a.recipient)}</span>
+              {a.domain && <span className="block truncate font-mono text-xs text-muted-foreground">{short(a.recipient)}</span>}
+            </>}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">Next payment</dt><dd className="text-right text-foreground">{finished ? "None" : whenLong(a.nextRun)}</dd></div>
+        <div className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">Ends</dt><dd className="text-right text-foreground">{ends}</dd></div>
+        <div className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">Funding</dt><dd className="text-right text-foreground">{a.fundingMode === "reserved" ? "Set aside in the PayAI vault" : "Stays in your wallet until due"}</dd></div>
+      </dl>
+
+      <p className="mt-4 text-xs font-medium text-muted-foreground">Recent runs</p>
+      {a.runs.length === 0 ? (
+        <p className="mt-1.5 text-sm text-muted-foreground">No runs yet.</p>
+      ) : (
+        <ul className="mt-1.5 space-y-1.5">
+          {a.runs.slice(0, 3).map((r, i) => (
+            <li key={`${r.at}-${i}`} className="flex items-center justify-between gap-3 text-sm">
+              <span className="flex min-w-0 items-center gap-2">
+                <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${r.decision === "executed" ? "bg-success" : "bg-danger"}`} />
+                <span className="text-foreground">{RUN_LABEL[r.decision] ?? r.decision}</span>
+                <span className="truncate text-xs text-muted-foreground">{whenShort(r.at)}</span>
+              </span>
+              {r.txHash && r.explorerUrl
+                ? <a href={r.explorerUrl} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground">{short(r.txHash)} <ExternalLink size={11} aria-hidden /></a>
+                : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!finished && !confirming && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {a.status === "paused" || a.status === "failed"
+            ? <button type="button" disabled={busy} onClick={() => onAction(a.id, "resume")} className={ghost}>Resume</button>
+            : <button type="button" disabled={busy} onClick={() => onAction(a.id, "pause")} className={ghost}>Pause</button>}
+          {live && <>
+            <button type="button" disabled={busy} onClick={() => onAction(a.id, "execute_now")} className={ghost}>Pay now</button>
+            <button type="button" disabled={busy} onClick={() => onAction(a.id, "skip_next")} className={ghost}>Skip next</button>
+          </>}
+          <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={`${ghost} text-danger`}>Cancel</button>
+        </div>
+      )}
+      {confirming && (
+        <div className="mt-5 rounded-lg border border-danger/40 p-3">
+          <p className="text-sm font-medium text-foreground">Cancel {a.purpose ?? "this automation"}?</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            No more payments go out.{a.fundingMode === "reserved" ? " What's left in the reserve comes back to your wallet." : ""}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => setConfirming(false)} className={ghost}>Keep it</button>
+            <button type="button" disabled={busy} onClick={() => { setConfirming(false); onAction(a.id, "cancel"); }} className="inline-flex h-9 items-center rounded-md bg-danger px-3 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40">Cancel automation</button>
+          </div>
+        </div>
+      )}
+      {busy && <p role="status" className="mt-3 text-xs text-muted-foreground">Approve in your wallet to continue.</p>}
+
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3 text-xs">
+        <button type="button" onClick={onView} className="text-muted-foreground hover:text-foreground">All details</button>
+        {!isBulk && !finished && <button type="button" onClick={onEdit} disabled={busy} className="text-muted-foreground hover:text-foreground disabled:opacity-40">Edit</button>}
+        {!isBulk && <button type="button" onClick={onDuplicate} disabled={busy} className="text-muted-foreground hover:text-foreground disabled:opacity-40">Duplicate</button>}
+        {finished && <button type="button" onClick={() => onAction(a.id, "delete")} disabled={busy} className="text-danger hover:underline disabled:opacity-40">Delete</button>}
+      </div>
+    </section>
   );
 }
 

@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { fetchHistory } from "@/lib/hooks/historyFetch";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, ChevronDown, ExternalLink, Loader2, Copy, Check, Share2, Fingerprint } from "lucide-react";
-import { Card, Input } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { TokenLogo } from "@/components/TokenLogo";
 import { PipelineStepper } from "@/components/PipelineStepper";
 import { ConfirmDetails } from "@/components/dashboard/ConfirmDetails";
 import { AmountHero, RecipientBlock, ReceiptRow, ReceiptRows, ReceiptTotal, StatusText, REVIEW_PRIMARY, REVIEW_SECONDARY } from "@/components/receipt/ReceiptKit";
 import { PageHeader } from "@/components/dashboard/primitives";
-import { AskEntry } from "@/components/dashboard/AskEntry";
 import { useAgentConsole, friendlyError, phraseSummary } from "@/lib/hooks/useAgentConsole";
 import { STOPPED_LABEL } from "@/lib/hooks/stoppedPayments";
 import { useIdentity } from "@/lib/hooks/useIdentity";
@@ -59,6 +59,8 @@ function maxSendable(available: string | null, token: "MON" | "USDC"): string {
   return spendable > 0 ? String(Number(spendable.toFixed(6))) : "0";
 }
 
+type PaidRow = { at: string | number; decision: string; amount: number | null; token: string; recipient?: string | null; domain?: string | null };
+
 export default function Payments() {
   const c = useAgentConsole();
   const [amount, setAmount] = useState("");
@@ -95,6 +97,36 @@ export default function Payments() {
     wallet.address != null && !c.balances.loading && available != null &&
     isValidAmount(amount) && Number(amount) > Number(available);
   const canSubmit = isValidAmount(amount) && isValidRecipient(recipient) && !c.loading && !insufficientBalance && !wallet.isWrongNetwork;
+
+  // Pay again: the people this wallet has paid, newest first, one row each.
+  const [paid, setPaid] = useState<PaidRow[]>([]);
+  useEffect(() => {
+    if (!wallet.address) { setPaid([]); return; }
+    let live = true;
+    fetchHistory(wallet.address)
+      .then((j) => { if (live) setPaid((j.history ?? []) as PaidRow[]); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [wallet.address, c.res]);
+  const payAgain = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { to: string; name: string; addr: string | null; last: string }[] = [];
+    for (const h of [...paid].sort((x, y) => Number(new Date(y.at)) - Number(new Date(x.at)))) {
+      if (h.decision !== "executed" || !h.recipient) continue;
+      const key = h.recipient.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const short = `${h.recipient.slice(0, 6)}…${h.recipient.slice(-4)}`;
+      out.push({
+        to: h.domain ?? h.recipient,
+        name: h.domain ?? short,
+        addr: h.domain ? short : null,
+        last: h.amount != null ? `${h.amount} ${h.token}` : "",
+      });
+      if (out.length === 5) break;
+    }
+    return out;
+  }, [paid]);
 
   function submit() {
     if (!canSubmit) return;
@@ -141,64 +173,53 @@ export default function Payments() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Send" description="Tell PayAI who should receive what, and when. You review the plan before anything is sent." />
-
-      {/* Intent first: the request goes to Ask PayAI, which plans it and asks
-          for approval. The form below is the single-transfer path. */}
-      {composing && (
-        <section className="mb-8 max-w-xl">
-          <AskEntry
-            id="send-intent"
-            label="Send with intent"
-            placeholder="For example: send 50 USDC to name.nad on Friday"
-          />
-        </section>
-      )}
+      <PageHeader title="Send money" description="Pay a .nad name or any 0x address on Monad. You confirm every payment before it goes out." />
 
       {composing ? (
-        <div className="max-w-xl">
-          <h2 className="text-sm font-medium text-foreground">Or send directly</h2>
-          <p className="mb-3 mt-1 text-sm text-muted-foreground">One transfer to an address or .nad name, signed in your wallet.</p>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
+            {wallet.isWrongNetwork && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 px-4 py-3 text-sm">
+                <span className="text-foreground">Your wallet is on another network. Switch to {MONAD_CHAIN_NAME} to send.</span>
+                <button
+                  onClick={handleSwitchNetwork}
+                  disabled={switching}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-input disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {switching ? <Loader2 size={13} className="animate-spin" /> : null}
+                  {switching ? "Switching…" : "Switch network"}
+                </button>
+              </div>
+            )}
+            {switchErr && <p className="mb-3 text-sm text-danger">{switchErr}</p>}
 
-          {wallet.isWrongNetwork && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 px-4 py-3 text-sm">
-              <span className="text-foreground">Your wallet is on another network. Switch to {MONAD_CHAIN_NAME} to send.</span>
-              <button
-                onClick={handleSwitchNetwork}
-                disabled={switching}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-input disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {switching ? <Loader2 size={13} className="animate-spin" /> : null}
-                {switching ? "Switching…" : "Switch network"}
-              </button>
-            </div>
-          )}
-          {switchErr && <p className="mb-3 text-sm text-danger">{switchErr}</p>}
+            {/* Reads top to bottom like the receipt it becomes: who pays, how much, to whom. */}
+            <section aria-label="New payment" className="rounded-xl frame bg-panel p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-3 text-[13px]">
+                <span className="min-w-0 truncate text-muted-foreground">
+                  From{" "}
+                  {wallet.address
+                    ? <span className="font-mono text-foreground">{identity.display}</span>
+                    : <span>no wallet connected</span>}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden /> {MONAD_CHAIN_NAME}
+                </span>
+              </div>
 
-          {/* The composer reads top to bottom like the receipt it becomes:
-              who pays, how much, to whom. */}
-          <div className="rounded-xl frame bg-panel">
-            <div className="flex items-baseline justify-between gap-4 border-b border-border/70 px-5 py-3 sm:px-6">
-              <span className="text-[13px] text-muted-foreground">From</span>
-              {wallet.address
-                ? <span className="min-w-0 truncate font-mono text-[13px] text-foreground">{identity.display}</span>
-                : <span className="text-sm text-muted-foreground">No wallet connected</span>}
-            </div>
-
-            <div className="px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
-              <label htmlFor="send-amount" className="block text-[13px] text-muted-foreground">Amount</label>
-              <div className="mt-1 flex items-center gap-3">
+              <label htmlFor="send-amount" className="mt-5 block text-sm font-medium text-foreground">Amount</label>
+              <div className="mt-1.5 flex items-center gap-3 rounded-[10px] border-[1.5px] border-edge bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring">
                 <input
                   id="send-amount"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-                  placeholder="0"
+                  placeholder="0.00"
                   inputMode="decimal"
                   autoComplete="off"
-                  className="min-w-0 flex-1 bg-transparent text-[2.5rem] font-semibold leading-none tracking-tight text-foreground outline-none [font-variant-numeric:tabular-nums] placeholder:text-foreground/35"
+                  className="figure min-w-0 flex-1 bg-transparent text-[2rem] font-semibold leading-tight outline-none placeholder:text-foreground/30"
                 />
                 <div role="group" aria-label="Token" className="flex shrink-0 gap-0.5 rounded-lg border border-border p-0.5">
-                  {(["MON", "USDC"] as const).map((t) => (
+                  {(["USDC", "MON"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
@@ -218,32 +239,33 @@ export default function Payments() {
                 {amountErr ? (
                   <p className="text-danger">{amountErr}</p>
                 ) : insufficientBalance ? (
-                  <p className="text-danger">
-                    Not enough {token}. You have {Number(available).toFixed(token === "MON" ? 4 : 2)} {token}.
-                  </p>
+                  <p className="text-danger">That&apos;s more than your {token} balance.</p>
                 ) : wallet.address && !c.balances.loading && available != null ? (
-                  <p className="flex items-center gap-2 text-muted-foreground">
-                    <span className="[font-variant-numeric:tabular-nums]">{Number(available).toFixed(token === "MON" ? 4 : 2)} {token} available</span>
+                  <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                    <span className="tabular-nums">Balance {Number(available).toFixed(token === "MON" ? 4 : 2)} {token}</span>
                     <button
                       type="button"
                       onClick={() => setAmount(maxSendable(available, token))}
-                      className="rounded-sm font-medium text-foreground underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="rounded-sm font-medium text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      Use max
+                      Max
                     </button>
-                  </p>
+                  </div>
                 ) : null}
+                {token === "MON" && amount !== "" && amount === maxSendable(available, token) && (
+                  <p className="mt-1 text-muted-foreground">Max keeps {GAS_RESERVE_MON} MON back to pay the network fee.</p>
+                )}
               </div>
 
-              <label htmlFor="send-recipient" className="mt-4 block text-[13px] text-muted-foreground">To</label>
-              <Input
+              <label htmlFor="send-recipient" className="mt-4 block text-sm font-medium text-foreground">To</label>
+              <input
                 id="send-recipient"
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder=".nad name or 0x address"
                 autoComplete="off"
                 spellCheck={false}
-                className="mt-1.5 h-11 w-full"
+                className="mt-1.5 h-11 w-full rounded-[10px] border-[1.5px] border-edge bg-background px-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
               />
               {recipientErr && <p className="mt-1.5 text-[13px] text-danger">{recipientErr}</p>}
 
@@ -251,27 +273,41 @@ export default function Payments() {
                 type="button"
                 onClick={submit}
                 disabled={!canSubmit}
-                className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/70"
+                className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-edge bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Review payment <ArrowRight size={15} aria-hidden />
               </button>
               {!wallet.address && <p className="mt-3 text-center text-[13px] text-muted-foreground">Connect your wallet from the top bar to send.</p>}
-            </div>
+            </section>
           </div>
 
-          {c.history.length > 0 && (
-            <section aria-labelledby="send-recent" className="mt-8">
-              <h2 id="send-recent" className="text-sm font-medium text-foreground">Recent</h2>
-              <ul className="mt-2 divide-y divide-border border-y border-border">
-                {c.history.map((h, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-                    <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{phraseSummary(h.summary, h.decision)}</span>
-                    <StatusText tone={(RESULT_STATUS[h.decision] ?? NOT_SENT).tone}>{(RESULT_STATUS[h.decision] ?? NOT_SENT).label}</StatusText>
+          <section aria-labelledby="pay-again" className="min-w-0 rounded-xl frame bg-panel p-5 sm:p-6">
+            <h2 id="pay-again" className="text-sm font-semibold text-foreground">Pay again</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">Tap someone to fill in the address.</p>
+            {payAgain.length === 0 ? (
+              <p className="mt-4 rounded-lg border border-dashed border-border px-3 py-4 text-center text-[13px] text-muted-foreground">
+                People you pay show up here.
+              </p>
+            ) : (
+              <ul className="mt-3 -mx-2">
+                {payAgain.map((r) => (
+                  <li key={r.to}>
+                    <button
+                      type="button"
+                      onClick={() => setRecipient(r.to)}
+                      className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-foreground">{r.name}</span>
+                        {r.addr && <span className="block truncate font-mono text-xs text-muted-foreground">{r.addr}</span>}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{r.last}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            )}
+          </section>
         </div>
       ) : (
         /* Focused confirmation/result view — the composer is gone until this
@@ -280,7 +316,7 @@ export default function Payments() {
         <div className="max-w-xl space-y-4">
           {c.loading && (
             <Card>
-              <p className="mb-4 text-base font-semibold tracking-tight text-foreground">Checking your payment</p>
+              <p className="mb-4 text-base font-semibold tracking-tight text-foreground">Checking this payment</p>
               <PipelineStepper steps={c.steps} />
             </Card>
           )}
@@ -324,15 +360,15 @@ export default function Payments() {
               signature has been requested yet. Nothing signs until Confirm. */}
           {c.pendingConfirm && (
             <Card>
-              <p className="text-base font-semibold tracking-tight text-foreground">Review payment</p>
-              <p className="mt-1 text-sm text-muted-foreground">Nothing moves until you confirm.</p>
+              <p className="text-base font-semibold tracking-tight text-foreground">Confirm this payment</p>
+              <p className="mt-1 text-sm text-muted-foreground">Nothing moves until you approve{wallet.kind === "embedded" ? " with your passkey" : " in your wallet"}.</p>
               <div className="mt-5">
                 <ConfirmDetails pending={c.pendingConfirm} kind={wallet.kind} />
               </div>
               {/* Edit and Cancel both went back to the form: one control. */}
               <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_2fr]">
                 <button onClick={c.confirmSign} className={`${REVIEW_PRIMARY} sm:order-2`}>
-                  {wallet.kind === "embedded" && <Fingerprint size={15} aria-hidden />} Confirm and send
+                  {wallet.kind === "embedded" ? <><Fingerprint size={15} aria-hidden /> Confirm with passkey</> : "Confirm and send"}
                 </button>
                 <button onClick={backToCompose} className={`${REVIEW_SECONDARY} sm:order-1`}>
                   Edit
