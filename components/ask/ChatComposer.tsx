@@ -15,6 +15,7 @@ export function ChatComposer({
   // Mirrors the empty state's on-ramps, in the same words — "automate" rather
   // than "schedule", and trading named since it is a headline capability.
   placeholder = "Describe what you want done…",
+  framed = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -24,6 +25,9 @@ export function ChatComposer({
   onSendImage?: (image: Blob, caption: string) => Promise<boolean>;
   disabled?: boolean;
   placeholder?: string;
+  /** The Ask PayAI page's composer: a framed block with a hard offset, no
+   *  bar behind it. The command bar keeps the plain bar. */
+  framed?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -85,7 +89,7 @@ export function ChatComposer({
   }
 
   return (
-    <div className="shrink-0 border-t border-border bg-panel px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-5">
+    <div className={framed ? "w-full shrink-0 pb-[env(safe-area-inset-bottom)] pr-1" : "shrink-0 border-t border-border bg-panel px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-5"}>
       {(image || preparing || imageError) && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-3">
           {image && (
@@ -111,7 +115,9 @@ export function ChatComposer({
           {imageError && !preparing && <p role="alert" className="text-xs text-destructive">{imageError}</p>}
         </div>
       )}
-      <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-border bg-input/40 px-3 py-2 transition-colors focus-within:border-primary/40">
+      <div className={framed
+        ? "mx-auto flex max-w-3xl items-end gap-2 rounded-xl frame bg-panel p-2 transition-colors focus-within:border-primary"
+        : "mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-border bg-input/40 px-3 py-2 transition-colors focus-within:border-primary/40"}>
         {onSendImage && (
           <>
             <input
@@ -127,7 +133,7 @@ export function ChatComposer({
               disabled={busy || !!image}
               aria-label="Attach an image or QR code"
               title="Attach an image or QR code"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-input hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              className={`flex shrink-0 items-center justify-center text-muted-foreground transition hover:bg-input hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 ${framed ? "h-10 w-10 rounded-lg" : "h-8 w-8 rounded-xl"}`}
             >
               <ImagePlus size={17} />
             </button>
@@ -142,20 +148,22 @@ export function ChatComposer({
           placeholder={image ? "Add a caption (optional) — e.g. “Send 5 USDC to this address”" : placeholder}
           disabled={disabled || sending}
           aria-label={image ? "Caption for the attached image" : "Message Ask PayAI"}
-          className="max-h-40 w-full resize-none bg-transparent py-1.5 text-base leading-5 text-foreground outline-none placeholder:text-muted-foreground/70 disabled:opacity-60 sm:text-sm"
+          className={`max-h-40 w-full resize-none bg-transparent text-base leading-5 text-foreground outline-none placeholder:text-muted-foreground/70 disabled:opacity-60 ${framed ? "min-h-10 px-1 py-2.5 sm:text-[15px]" : "py-1.5 sm:text-sm"}`}
         />
         <button
           onClick={() => void submit()}
           disabled={!canSend}
           aria-label={image ? "Send image" : "Send message"}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+          className={`flex shrink-0 items-center justify-center bg-primary text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30 ${framed ? "h-10 w-10 rounded-[10px] border-[1.5px] border-edge" : "h-8 w-8 rounded-xl"}`}
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={15} />}
         </button>
       </div>
-      <p className="mx-auto mt-1.5 max-w-3xl text-center text-[11px] text-muted-foreground">
-        Ask PayAI prepares payments for your review — nothing moves until you confirm and sign.
-      </p>
+      {!framed && (
+        <p className="mx-auto mt-1.5 max-w-3xl text-center text-[11px] text-muted-foreground">
+          Ask PayAI prepares payments for your review — nothing moves until you confirm and sign.
+        </p>
+      )}
     </div>
   );
 }

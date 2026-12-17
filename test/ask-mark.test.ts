@@ -112,7 +112,9 @@ describe("Ask PayAI identifies itself with its own mark, never a stock glyph", (
   for (const rel of SURFACES) {
     it(`${rel.split("/").pop()} uses AskMark/AskLogo and no longer imports Sparkles`, () => {
       const src = readFileSync(new URL(rel, import.meta.url), "utf8");
-      expect(src).toMatch(/from "@\/components\/AskMark"/);
+      // The empty chat shows the mascot (the PayAI mark, animated); the
+      // other surfaces carry the Ask PayAI mark itself.
+      expect(src).toMatch(/from "@\/components\/(AskMark|ask\/AskMascot)"/);
       expect(src).not.toMatch(/\bSparkles\b/);
     });
   }

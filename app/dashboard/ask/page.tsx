@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { History } from "lucide-react";
+import { History, Plus } from "lucide-react";
 import { AskMark, AskLogo } from "@/components/AskMark";
 import { AskEmptyState, CAPABILITY_SHORTCUTS } from "@/components/ask/AskEmptyState";
 import { ChatMessageRow, ThinkingRow } from "@/components/ask/ChatMessage";
@@ -111,66 +111,68 @@ function AskPayAIChat() {
     else el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, thinking]);
 
+  const empty = messages.length === 0;
+  const composer = (
+    <ChatComposer framed value={input} onChange={setInput} onSend={() => send(input)} onSendImage={wallet.address ? sendVisual : undefined} disabled={thinking} />
+  );
+
   return (
-    <div className="mx-auto flex h-full max-w-6xl gap-3">
-      {/* Desktop: a persistent, collapsible rail alongside the chat — never
-          a new top-level dashboard nav item, just a panel within this page. */}
-      <div
-        className={`hidden shrink-0 overflow-hidden rounded-2xl border bg-panel/40 transition-[width] duration-200 sm:block ${
-          historyOpen ? "w-64 border-border" : "w-0 border-transparent"
-        }`}
-      >
-        {historyOpen && (
-          <ConversationList
-            conversations={conversations}
-            activeConversationId={activeConversationId}
-            onNewConversation={newConversation}
-            onOpenConversation={openConversation}
-            onRenameConversation={renameConversationAction}
-            onDeleteConversation={deleteConversationAction}
-            onClearHistory={clearHistoryAction}
-            onSearch={searchConversationsAction}
-          />
-        )}
+    <div className="mx-auto flex h-full max-w-6xl flex-col">
+      <div className="mb-4 flex shrink-0 items-center justify-between gap-2">
+        <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">Ask PayAI</h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => setHistoryOpen((v) => !v)}
+            aria-label={historyOpen ? "Hide conversation history" : "Show conversation history"}
+            aria-pressed={historyOpen}
+            className={`flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              historyOpen ? "border-primary/40 bg-primary/10 text-primary-ink" : "border-border text-foreground hover:border-primary/40"
+            }`}
+          >
+            <History size={16} /> <span className="hidden sm:inline">History</span>
+          </button>
+          {!empty && (
+            <button
+              onClick={newConversation}
+              className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-[13px] font-medium text-foreground transition hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus size={16} />
+              <span className="sm:hidden">New</span>
+              <span className="hidden sm:inline">New conversation</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-3 flex shrink-0 items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary-ink">
-              <AskMark size={16} />
-            </span>
-            <h1 className="truncate text-lg font-semibold tracking-tight text-foreground">Ask PayAI</h1>
+      <div className="flex min-h-0 flex-1 gap-5">
+        {/* Desktop: a framed rail beside the chat when History is on; a
+            panel within this page, never a new top-level nav item. */}
+        {historyOpen && (
+          <div className="ask-rise hidden w-[280px] shrink-0 overflow-hidden rounded-[10px] frame bg-panel [animation-delay:0ms] sm:block">
+            <ConversationList
+              conversations={conversations}
+              activeConversationId={activeConversationId}
+              onNewConversation={newConversation}
+              onOpenConversation={openConversation}
+              onRenameConversation={renameConversationAction}
+              onDeleteConversation={deleteConversationAction}
+              onClearHistory={clearHistoryAction}
+              onSearch={searchConversationsAction}
+            />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              onClick={() => setHistoryOpen((v) => !v)}
-              aria-label={historyOpen ? "Hide conversation history" : "Show conversation history"}
-              aria-pressed={historyOpen}
-              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                historyOpen ? "border-primary/40 bg-primary/10 text-primary-ink" : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
-              }`}
-            >
-              <History size={13} /> <span className="hidden sm:inline">History</span>
-            </button>
-            {messages.length > 0 && (
-              <button
-                onClick={newConversation}
-                className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="sm:hidden">New</span>
-                <span className="hidden sm:inline">New conversation</span>
-              </button>
-            )}
-          </div>
-        </div>
+        )}
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl frame bg-panel/40">
+        {/* No panel behind the chat: the mascot and the framed composer
+            carry the page. Typing seats the mascot's slice (.ask-typing). */}
+        <div className={`flex min-w-0 flex-1 flex-col ${input.trim() ? "ask-typing" : ""}`}>
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-            {messages.length === 0 ? (
-              <AskEmptyState />
+            {empty && !thinking ? (
+              <div className="mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center pb-[6vh]">
+                <AskEmptyState />
+                <div className="mt-3 w-full">{composer}</div>
+              </div>
             ) : (
-              <div role="log" aria-live="polite" aria-label="Conversation with Ask PayAI" className="space-y-4 p-4 sm:p-6">
+              <div role="log" aria-live="polite" aria-label="Conversation with Ask PayAI" className="mx-auto w-full max-w-[720px] space-y-5 py-2 pr-1.5">
                 {messages.map((m) => (
                   <ChatMessageRow
                     key={m.id}
@@ -180,7 +182,7 @@ function AskPayAIChat() {
                     onCancelOperation={cancelOperation}
                     onQuickAction={send}
                     // Only offer "Try again" where retrying actually does
-                    // something — a schedule/recurring handoff card (or any
+                    // something: a schedule/recurring handoff card (or any
                     // future kind without a canonical retry text) would
                     // otherwise show a button that silently does nothing.
                     onRetryOperation={m.operation && retryTextFor(m.operation) ? retryOperation : undefined}
@@ -192,8 +194,7 @@ function AskPayAIChat() {
               </div>
             )}
           </div>
-
-          <ChatComposer value={input} onChange={setInput} onSend={() => send(input)} onSendImage={wallet.address ? sendVisual : undefined} disabled={thinking} />
+          {!(empty && !thinking) && <div className="mx-auto mt-3 w-full max-w-[720px]">{composer}</div>}
         </div>
       </div>
 

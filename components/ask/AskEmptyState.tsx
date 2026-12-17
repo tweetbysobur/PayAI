@@ -1,8 +1,7 @@
 "use client";
 
-import { motion } from "motion/react";
 import { Send, ArrowLeftRight, Clock3, Wallet } from "lucide-react";
-import { AskLogo } from "@/components/AskMark";
+import { AskMascot } from "@/components/ask/AskMascot";
 
 /**
  * CAPABILITY_SHORTCUTS: the four spoken on-ramps ("Send a payment", "Trade a
@@ -27,31 +26,21 @@ export const CAPABILITY_SHORTCUTS: CapabilityShortcut[] = [
 ];
 
 /**
- * Ask PayAI's empty chat: the logo, one line on what it does, and one line on
- * how it works. Nothing else — no tips, no examples, no buttons.
+ * Ask PayAI's empty chat: the PayAI mascot, one line on what it does, and one
+ * line on how it works. Nothing else: no tips, no examples, no buttons. On
+ * the Ask PayAI page it sits centred above the composer; in the command bar
+ * the same block, smaller (sized by its container, not the screen).
  */
 export function AskEmptyState() {
   return (
-    // Centred in a short panel (the command bar), but on a very tall screen
-    // the space above is capped so the text doesn't float mid-screen: the
-    // top spacer stops growing at 10rem, the bottom one takes the rest.
-    <div className="flex min-h-full flex-col items-center px-4 py-6 sm:py-10">
-      <div aria-hidden className="max-h-40 min-h-0 flex-1 basis-0" />
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: "easeOut" }}
-        className="flex w-full max-w-md items-start gap-3"
-      >
-        <AskLogo size={26} className="mt-0.5 shrink-0 text-primary" />
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium tracking-tight text-foreground sm:text-base">Say what you want done.</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground sm:text-sm">
-            Send, swap or schedule on Monad in plain words. You review the plan before anything runs.
-          </p>
-        </div>
-      </motion.div>
-      <div aria-hidden className="min-h-0 flex-1 basis-0" />
+    <div className="@container flex w-full flex-col items-center px-4 py-6 text-center">
+      <AskMascot className="size-20 shrink-0 @lg:size-28" />
+      <h2 className="ask-rise mt-4 text-2xl font-semibold tracking-tight text-foreground @lg:mt-5 @lg:text-[30px] @lg:leading-[38px]">
+        Say what you want done.
+      </h2>
+      <p className="ask-rise ask-rise-late mt-2 max-w-[460px] text-sm leading-relaxed text-muted-foreground @lg:text-[15px] @lg:leading-[22px]">
+        Send, swap or schedule on Monad in plain words. You review the plan before anything runs.
+      </p>
     </div>
   );
 }

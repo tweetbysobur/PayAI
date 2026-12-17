@@ -274,3 +274,25 @@ h1, h2, h3 { font-family: var(--font-geist), var(--font-inter), ui-sans-serif, s
 .auth-rise { animation: auth-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; }
 .auth-rise-late { animation-delay: 0.45s; }
 @media (prefers-reduced-motion: reduce) { .auth-rise { animation: none; } }
+
+/* Ask PayAI's mascot (components/ask/AskMascot.tsx): the disc drops in, the
+   shadow settles, the slice lifts out and nudges now and then. Typing seats
+   the slice back in its cut. */
+.ask-mz .ask-mz-shadow { transform: translate(1.6px, 1.6px); animation: ask-mz-shadow 300ms 180ms cubic-bezier(.2,.7,.2,1) both; }
+.ask-mz .ask-mz-disc { transform-origin: 20px 20px; animation: ask-mz-in 340ms cubic-bezier(.2,.9,.3,1.25) both; }
+.ask-mz .ask-mz-slice {
+  transform: translate(2.6px, -2.6px);
+  transition: transform 200ms cubic-bezier(.2,.7,.2,1);
+  animation: ask-mz-fly 360ms 320ms cubic-bezier(.2,.9,.3,1.3) both, ask-mz-nudge 4.2s 1.4s infinite;
+}
+.ask-typing .ask-mz .ask-mz-slice { animation: none; transform: translate(0, 0); }
+@keyframes ask-mz-shadow { from { transform: translate(0, 0); } }
+@keyframes ask-mz-in { from { transform: scale(.7); opacity: 0; } }
+@keyframes ask-mz-fly { from { transform: translate(0, 0); opacity: 0; } }
+@keyframes ask-mz-nudge { 0%, 74%, 90%, 100% { transform: translate(2.6px, -2.6px); } 80% { transform: translate(4.4px, -4.4px); } }
+@keyframes ask-rise { from { opacity: 0; transform: translateY(8px); } }
+.ask-rise { animation: ask-rise 300ms 400ms cubic-bezier(.2,.7,.2,1) both; }
+.ask-rise-late { animation-delay: 480ms; }
+@media (prefers-reduced-motion: reduce) {
+  .ask-mz .ask-mz-shadow, .ask-mz .ask-mz-disc, .ask-mz .ask-mz-slice, .ask-rise { animation: none; transition: none; }
+}
