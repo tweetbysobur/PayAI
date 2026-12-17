@@ -165,6 +165,9 @@ describe("the hero states the product: intent → onchain execution", () => {
     const preview = read("../components/landing/HeroPlanPreview.tsx");
     expect(page).toMatch(/<HeroPlanPreview \/>/);
     expect(preview).toMatch(/HERO_EXAMPLE/);
+    // The chat panel carries the PayAI logo itself, unchanged.
+    expect(preview).toMatch(/import \{ Logo \} from "@\/components\/Logo"/);
+    expect(preview).not.toMatch(/AskMascot/);
     expect(preview).toMatch(/aria-hidden inert/);
     expect(preview).toContain("Sample plan. Nothing in it has been signed or sent.");
     expect(preview).not.toMatch(/\b\d+\.\d+\s*USDC\b|alice\.nad|name\.nad/);

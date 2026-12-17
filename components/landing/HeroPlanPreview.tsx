@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ListOrdered, ArrowUp } from "lucide-react";
-import { AskMascot } from "@/components/ask/AskMascot";
+import { Logo } from "@/components/Logo";
 import { HERO_EXAMPLE } from "@/components/landing/intentExamples";
 
 /**
@@ -76,7 +76,7 @@ export function HeroPlanPreview() {
           {/* Ask PayAI */}
           <div className="flex min-h-[28rem] w-[25rem] shrink-0 flex-col gap-3.5 border-r border-border p-5">
             <div className="flex items-center gap-3 border-b border-border pb-3.5">
-              <AskMascot className="h-9 w-9 shrink-0" />
+              <Logo size={36} className="shrink-0" />
               <div>
                 <div className="font-[family-name:var(--font-geist)] text-base font-semibold">Ask PayAI</div>
                 <div className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Plans, never signs</div>
