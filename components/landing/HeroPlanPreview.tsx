@@ -70,11 +70,6 @@ export function HeroPlanPreview() {
         A sample of Ask PayAI at work, not a real plan: one sentence becomes {steps.length} {token} transfers, waiting for you to approve them with your wallet.
       </p>
 
-      {/* Above the picture, so the band can run down to the next section's line. */}
-      <figcaption className="mb-3 text-center text-[13px] text-muted-foreground">
-        Sample plan. Nothing in it has been signed or sent.
-      </figcaption>
-
       <div aria-hidden inert className="bg-hero-band px-3 pt-3 sm:px-10 sm:pt-10 lg:px-14 lg:pt-14">
         <div ref={fitRef} className="overflow-hidden">
         <div ref={winRef} className="flex origin-top-left border-[1.5px] border-b-0 border-edge bg-background text-left">
@@ -172,6 +167,10 @@ export function HeroPlanPreview() {
         </div>
       </div>
 
+      {/* Under the picture, so the caption closes the hero section. */}
+      <figcaption className="py-5 text-center text-[13px] text-muted-foreground sm:py-6">
+        Sample plan. Nothing in it has been signed or sent.
+      </figcaption>
     </figure>
   );
 }
