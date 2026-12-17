@@ -177,7 +177,7 @@ export default function Payments() {
 
           {/* The composer reads top to bottom like the receipt it becomes:
               who pays, how much, to whom. */}
-          <div className="rounded-xl surface-purple">
+          <div className="rounded-xl frame bg-panel">
             <div className="flex items-baseline justify-between gap-4 border-b border-border/70 px-5 py-3 sm:px-6">
               <span className="text-[13px] text-muted-foreground">From</span>
               {wallet.address
@@ -366,7 +366,7 @@ export default function Payments() {
           <AnimatePresence>
             {c.res && !c.pendingConfirm && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: "easeOut" }}>
-                <div className="rounded-xl surface-purple p-5 sm:p-6">
+                <div className="rounded-xl frame bg-panel p-5 sm:p-6">
                   {/* What happened, said once. */}
                   <div className="flex items-start justify-between gap-3">
                     <p className="text-base font-semibold tracking-tight text-foreground">{RESULT_TITLE[c.res.decision] ?? "Payment not sent"}</p>

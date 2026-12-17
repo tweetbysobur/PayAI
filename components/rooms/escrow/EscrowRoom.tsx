@@ -82,7 +82,7 @@ export function EscrowRoom({ id }: { id: string }) {
 
   if (loadError) {
     return (
-      <div className="rounded-2xl border border-border bg-panel p-6 text-center sm:p-8">
+      <div className="rounded-xl frame bg-panel p-6 text-center sm:p-8">
         <p className="text-base font-medium text-foreground">{loadError}</p>
         <Link href="/rooms" className="mt-4 inline-flex text-sm font-medium text-primary-ink hover:underline">Browse Live Rooms</Link>
       </div>
@@ -121,7 +121,7 @@ export function EscrowRoom({ id }: { id: string }) {
       {room.chainError && <Banner tone="warning">{room.chainError} Progress is hidden until it can be read — nothing is shown that isn&apos;t confirmed.</Banner>}
 
       {/* ── Progress ──────────────────────────────────────────── */}
-      <section aria-label="Progress" className="rounded-2xl border border-border bg-panel p-5 sm:p-6">
+      <section aria-label="Progress" className="rounded-xl frame bg-panel p-5 sm:p-6">
         <p className="text-sm text-muted-foreground">Raised</p>
         <p className="mt-1 text-3xl font-semibold tracking-tight text-foreground [font-variant-numeric:tabular-nums] sm:text-4xl">
           {room.chain ? room.chain.raised : "—"} <span className="text-lg font-medium text-muted-foreground">of {room.target} {sym}</span>
@@ -160,7 +160,7 @@ export function EscrowRoom({ id }: { id: string }) {
 
       {/* ── Contribute ────────────────────────────────────────── */}
       {!active && room.live && statusKey === "open" && room.chain?.termsMatch && (
-        <section aria-label="Contribute" className="rounded-2xl border border-border bg-panel p-5 sm:p-6">
+        <section aria-label="Contribute" className="rounded-xl frame bg-panel p-5 sm:p-6">
           <h2 className="text-base font-semibold text-foreground">Contribute</h2>
           {signedOut ? (
             <>
@@ -200,7 +200,7 @@ export function EscrowRoom({ id }: { id: string }) {
 
       {/* ── Refund ────────────────────────────────────────────── */}
       {!active && v.canRefund && v.refundable && (
-        <section aria-label="Refund" className="rounded-2xl border border-border bg-panel p-5 sm:p-6">
+        <section aria-label="Refund" className="rounded-xl frame bg-panel p-5 sm:p-6">
           <h2 className="text-base font-semibold text-foreground">Your refund is available</h2>
           <p className="mt-1 text-sm text-muted-foreground">This room {statusKey === "cancelled" ? "was cancelled" : "closed without reaching its goal"}. Take back your {v.refundable} {sym} — the escrow returns it in full, with no fee.</p>
           <button type="button" onClick={() => void start("refund")} disabled={busy !== null}
@@ -233,7 +233,7 @@ export function EscrowRoom({ id }: { id: string }) {
 
       {/* ── Anyone may release a completed room's payout (PA-11) ── */}
       {!active && !v.isCreator && !v.isBeneficiary && v.canClaim && room.chain?.claimable && (
-        <section aria-label="Release funds" className="rounded-2xl border border-border bg-panel p-5 sm:p-6">
+        <section aria-label="Release funds" className="rounded-xl frame bg-panel p-5 sm:p-6">
           <h2 className="text-base font-semibold text-foreground">This room is fully funded</h2>
           <p className="mt-1 text-pretty text-sm text-muted-foreground">Anyone can release the payout. It always goes to the room&apos;s beneficiary — you receive nothing and only pay network gas.</p>
           <ClaimPanel room={room} ben={ben} busy={busy} onClaim={() => void start("claim")} />
@@ -244,7 +244,7 @@ export function EscrowRoom({ id }: { id: string }) {
       {room.live && <ShareLink url={shareUrl} title={room.title} />}
 
       {/* ── Activity ──────────────────────────────────────────── */}
-      <section aria-label="Activity" className="rounded-2xl border border-border bg-panel p-5 sm:p-6">
+      <section aria-label="Activity" className="rounded-xl frame bg-panel p-5 sm:p-6">
         <h2 className="text-base font-semibold text-foreground">Confirmed activity</h2>
         {room.activity.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">No confirmed contributions yet.</p>
@@ -267,7 +267,7 @@ export function EscrowRoom({ id }: { id: string }) {
       </section>
 
       {/* ── Conditions & disclosures ──────────────────────────── */}
-      <section aria-label="Conditions" className="rounded-2xl border border-border bg-panel p-5 sm:p-6">
+      <section aria-label="Conditions" className="rounded-xl frame bg-panel p-5 sm:p-6">
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground"><ShieldCheck size={16} className="text-primary-ink" aria-hidden />How this room works</h2>
         <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted-foreground">
           {room.conditions.map((c) => <li key={c} className="flex gap-2 [overflow-wrap:anywhere]"><span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-primary" />{c}</li>)}
@@ -350,7 +350,7 @@ function ShareLink({ url, title }: { url: string; title: string }) {
   const [copied, setCopied] = useState(false);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   return (
-    <section aria-label="Share" className="flex items-center gap-2 rounded-2xl border border-border bg-panel p-3 pl-4">
+    <section aria-label="Share" className="flex items-center gap-2 rounded-xl frame bg-panel p-3 pl-4">
       <p className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{url}</p>
       <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* blocked */ } }}
         className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-foreground hover:bg-input">

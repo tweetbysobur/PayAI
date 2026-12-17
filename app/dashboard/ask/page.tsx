@@ -28,7 +28,7 @@ function AskComingSoon() {
         <h1 className="text-lg font-semibold tracking-tight text-foreground">Ask PayAI</h1>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-panel/40 px-4 py-12">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden rounded-xl frame bg-panel/40 px-4 py-12">
         <motion.div
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: "easeOut" }}
           className="text-primary"
@@ -165,7 +165,7 @@ function AskPayAIChat() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-panel/40">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl frame bg-panel/40">
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
             {messages.length === 0 ? (
               <AskEmptyState />

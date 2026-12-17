@@ -81,7 +81,7 @@ function RoomsPageInner() {
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Rooms" description="Split a cost with a link. Each person pays their share straight to the recipient." />
 
-      <section aria-labelledby="room-new" className="rounded-xl surface-purple p-5 sm:p-7">
+      <section aria-labelledby="room-new" className="rounded-xl frame bg-panel p-5 sm:p-7">
         <h2 id="room-new" className="text-lg font-semibold leading-snug tracking-tight text-foreground">Start a room</h2>
         <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
           Set the amount, how many people pay, and who receives it.

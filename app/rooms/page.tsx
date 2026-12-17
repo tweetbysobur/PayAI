@@ -42,9 +42,9 @@ export default function LiveRoomsPage() {
         ) : state.error ? (
           <p role="alert" className="rounded-lg border border-danger/30 bg-danger/[0.06] px-4 py-3 text-sm text-foreground">{state.error}</p>
         ) : !state.available ? (
-          <p className="rounded-2xl border border-border bg-panel p-5 text-sm text-muted-foreground">{state.reason}</p>
+          <p className="rounded-xl frame bg-panel p-5 text-sm text-muted-foreground">{state.reason}</p>
         ) : state.rooms.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-panel p-6 text-center">
+          <div className="rounded-xl frame bg-panel p-6 text-center">
             <p className="text-sm font-medium text-foreground">No public rooms right now</p>
             <p className="mt-1 text-sm text-muted-foreground">Rooms appear here only when their creators choose to list them.</p>
             <Link href="/dashboard/rooms" className="mt-3 inline-flex text-sm font-medium text-primary-ink hover:underline">Start a room</Link>
@@ -70,7 +70,7 @@ function Card({ r, now }: { r: PublicRoomCard; now: number }) {
   const s = ESCROW_STATUS[r.status];
   return (
     <li>
-      <Link href={`/r/${r.id}`} className="block rounded-2xl border border-border bg-panel p-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
+      <Link href={`/r/${r.id}`} className="block rounded-xl frame bg-panel p-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 text-balance font-medium text-foreground">{r.title}</p>
           <StatusIndicator tone={s.tone} label={s.label} className="shrink-0" />

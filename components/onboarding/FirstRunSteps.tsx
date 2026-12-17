@@ -64,7 +64,7 @@ export function FirstRunSteps({ address, onFinish }: { address: string; onFinish
     <motion.div
       initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl"
+      className="overflow-hidden rounded-xl frame bg-panel"
     >
       {/* Progress — three quiet ticks, not a loud stepper. */}
       <div className="flex items-center gap-1.5 px-7 pt-6 sm:px-8">

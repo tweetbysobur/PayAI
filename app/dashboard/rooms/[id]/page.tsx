@@ -127,7 +127,7 @@ function DirectRoom({ id }: { id: string }) {
     <div className="mx-auto max-w-3xl">
       <BackLink />
       {/* Summary: what the room is and how far it has got. */}
-      <section aria-labelledby="room-title" className="rounded-xl surface-purple p-5 sm:p-7">
+      <section aria-labelledby="room-title" className="rounded-xl frame bg-panel p-5 sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <h1 id="room-title" className="min-w-0 text-balance text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-3xl">
             {room.memo ?? `Room for ${room.total} ${sym}`}
@@ -170,7 +170,7 @@ function DirectRoom({ id }: { id: string }) {
       {/* Your part. */}
       <section aria-labelledby="room-you" className="mt-8">
         <h2 id="room-you" className="mb-3 text-base font-semibold tracking-tight text-foreground">Your part</h2>
-        <div className="rounded-xl border border-border bg-panel px-5 py-5 text-[15px] sm:px-6">
+        <div className="rounded-xl frame bg-panel px-5 py-5 text-[15px] sm:px-6">
           {!v.signedIn ? (
             <p className="text-muted-foreground">Unlock your wallet to join this room or pay your share.</p>
           ) : v.isRecipient ? (

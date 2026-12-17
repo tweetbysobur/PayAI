@@ -214,7 +214,7 @@ function AuthFlow() {
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
               >
-                <div className="overflow-hidden rounded-2xl border border-border bg-panel">
+                <div className="overflow-hidden rounded-xl frame bg-panel">
                   <div className="p-7 sm:p-8">
                     {/* Item 1 — hero */}
                     <h1 className="text-center text-2xl font-semibold tracking-tight text-foreground">
@@ -388,7 +388,7 @@ function AuthFlow() {
               <motion.div
                 key="code" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}
                 transition={{ duration: 0.25 }}
-                className="overflow-hidden rounded-2xl border border-border bg-panel p-8"
+                className="overflow-hidden rounded-xl frame bg-panel p-8"
               >
                 <button onClick={() => setStep("start")} className="mb-4 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                   <ChevronLeft size={13} /> Back
@@ -417,7 +417,7 @@ function AuthFlow() {
               <motion.div
                 key="wallet" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.3 }}
-                className="overflow-hidden rounded-2xl border border-border bg-panel p-6 sm:p-8"
+                className="overflow-hidden rounded-xl frame bg-panel p-6 sm:p-8"
               >
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Fingerprint size={20} />
@@ -453,7 +453,7 @@ function AuthFlow() {
               <motion.div
                 key="choice" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.3 }}
-                className="overflow-hidden rounded-2xl border border-border bg-panel p-6 sm:p-8"
+                className="overflow-hidden rounded-xl frame bg-panel p-6 sm:p-8"
               >
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Fingerprint size={20} />
@@ -506,7 +506,7 @@ function AuthFlow() {
               <motion.div
                 key="creating" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
                 transition={{ duration: 0.25 }}
-                className="overflow-hidden rounded-2xl border border-border bg-panel px-8 py-14 text-center"
+                className="overflow-hidden rounded-xl frame bg-panel px-8 py-14 text-center"
               >
                 <div className="relative mx-auto mb-6 flex h-16 w-16 items-center justify-center">
                   <motion.span

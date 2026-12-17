@@ -166,7 +166,7 @@ export default function ConnectPage() {
         <h1 className="sr-only">Connect your wallet to PayAI</h1>
         <motion.div
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: "easeOut" }}
-          className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl"
+          className="w-full max-w-md overflow-hidden rounded-xl frame bg-panel"
         >
           <AnimatePresence mode="wait">
             {/* Step 1 — consent gate. Must accept before any wallet can be picked. */}

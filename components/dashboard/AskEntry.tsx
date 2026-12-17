@@ -64,7 +64,7 @@ export function AskEntry({ label, placeholder = "What do you want to do?", sugge
   return (
     <form onSubmit={onSubmit}>
       <label htmlFor={id} className={hideLabel ? "sr-only" : "mb-2 block text-sm font-medium text-foreground"}>{label}</label>
-      <div className="flex items-end gap-2 rounded-xl border border-border bg-panel p-2 transition-colors focus-within:border-primary/60">
+      <div className="flex items-end gap-2 rounded-xl frame bg-panel p-2 transition-colors focus-within:border-primary/60">
         <textarea
           ref={ref}
           id={id}

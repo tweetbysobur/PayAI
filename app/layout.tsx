@@ -18,6 +18,13 @@ const inter = localFont({
   display: "swap",
   weight: "100 900",
 });
+// Headings and key figures: Geist, self-hosted the same way.
+const geist = localFont({
+  src: "./fonts/Geist-Variable.woff2",
+  variable: "--font-geist",
+  display: "swap",
+  weight: "100 900",
+});
 const jetbrainsMono = localFont({
   src: "./fonts/JetBrainsMono-Variable.woff2",
   variable: "--font-jetbrains-mono",
@@ -75,7 +82,7 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: THEME_SCRIPT sets data-theme on <html> before
     // React hydrates, which React would otherwise report as a mismatch.
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} ${montserrat.variable}`} data-theme="dark" suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${geist.variable} ${jetbrainsMono.variable} ${montserrat.variable}`} data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

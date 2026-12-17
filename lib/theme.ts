@@ -1,7 +1,7 @@
 /**
  * Light / dark appearance.
  *
- * Dark is the default and stays exactly as it was. A person can pick light,
+ * Light is the default (the PayAI brand look); dark stays one tap away. A person can pick light,
  * dark, or follow their device ("system"). The choice is kept in a cookie on
  * the parent domain, so it carries across usepayai.xyz, app.usepayai.xyz and
  * docs.usepayai.xyz, and mirrored in localStorage for hosts without one (local
@@ -28,14 +28,14 @@ export function cookieDomainFor(hostname: string): string | null {
 }
 
 export function readThemeChoice(): ThemeChoice {
-  if (typeof document === "undefined") return "dark";
+  if (typeof document === "undefined") return "light";
   const m = document.cookie.match(new RegExp(`(?:^|; )${THEME_KEY}=([^;]*)`));
   if (m && isThemeChoice(m[1])) return m[1];
   try {
     const v = localStorage.getItem(THEME_KEY);
     if (isThemeChoice(v)) return v;
   } catch { /* storage blocked */ }
-  return "dark";
+  return "light";
 }
 
 export function resolveTheme(choice: ThemeChoice): ResolvedTheme {
@@ -90,4 +90,4 @@ export function onThemeChange(cb: (choice: ThemeChoice) => void): () => void {
  * Runs inline in <head>, before first paint, so a light-mode visitor never
  * sees a dark flash. Self-contained (no imports) and must never throw.
  */
-export const THEME_SCRIPT = `(function(){try{var k=${JSON.stringify(THEME_KEY)},c=null,m=document.cookie.match(/(?:^|; )${THEME_KEY}=([^;]*)/);if(m)c=m[1];if(c!=="light"&&c!=="dark"&&c!=="system"){try{c=localStorage.getItem(k)}catch(e){}}if(c!=="light"&&c!=="dark"&&c!=="system")c="dark";var r=c==="system"?(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):c;var d=document.documentElement;d.dataset.theme=r;d.style.colorScheme=r}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var k=${JSON.stringify(THEME_KEY)},c=null,m=document.cookie.match(/(?:^|; )${THEME_KEY}=([^;]*)/);if(m)c=m[1];if(c!=="light"&&c!=="dark"&&c!=="system"){try{c=localStorage.getItem(k)}catch(e){}}if(c!=="light"&&c!=="dark"&&c!=="system")c="light";var r=c==="system"?(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):c;var d=document.documentElement;d.dataset.theme=r;d.style.colorScheme=r}catch(e){}})();`;

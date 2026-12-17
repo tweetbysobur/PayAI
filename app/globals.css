@@ -79,6 +79,12 @@
   --frame: var(--foreground);
   --tick: var(--muted-foreground);
   --guide-opacity: 0.08;
+
+  /* The card frame: a sharp outline and a hard purple offset, so a card
+     reads as a raised block, not a floating blur. --edge is the outline
+     (lavender on dark, near-black ink on light), --offset the shadow. */
+  --edge: 258 84% 75%;             /* #a98bf5 */
+  --offset: 262 83% 58%;           /* #7c3aed */
 }
 
 /* Light mode: white canvas, PayAI purple, lavender cards and hairlines (the
@@ -117,10 +123,15 @@
   --frame: var(--primary);
   --tick: var(--primary);
   --guide-opacity: 0.16;
+
+  --edge: 240 8% 7%;                /* #111114 */
+  --offset: 262 83% 58%;            /* #7c3aed */
 }
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Geist for headings and display figures, Inter for everything else. */
+  --font-display: var(--font-geist), var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Opt-in only, via `font-montserrat` — the site's default type stays
      Inter. Reserved for specific display headings called out in review. */
@@ -153,6 +164,15 @@
   --color-spark: hsl(var(--spark));
   --color-frame: hsl(var(--frame));
   --color-tick: hsl(var(--tick));
+  --color-edge: hsl(var(--edge));
+  --color-offset: hsl(var(--offset));
+}
+
+/* A framed card: 1.5px outline in --edge and a 4px hard offset in --offset.
+   Use instead of `border border-border` plus a blurred shadow. */
+@utility frame {
+  border: 1.5px solid hsl(var(--edge));
+  box-shadow: 4px 4px 0 0 hsl(var(--offset));
 }
 
 body {
@@ -194,6 +214,8 @@ body {
   --exec-success: 152 70% 87%;
   --exec-scheduled: 258 100% 96%;
   --info: 205 100% 91%;
+  --edge: 263 70% 30%;
+  --offset: 263 70% 30%;
 }
 /* The Monad mark is drawn in its own purple, which vanishes on this card;
    use its white form here. */
@@ -201,8 +223,28 @@ body {
 /* …except on a white chip inside it, where the mark keeps its own colour. */
 .surface-purple .logo-true path[fill="#6E54FF"] { fill: #6E54FF; }
 
-/* Headings get tighter tracking for a sharper, more premium set. */
-h1, h2, h3 { letter-spacing: -0.02em; }
+/* Headings are set in Geist, with tighter tracking for a sharper set. */
+h1, h2, h3 { font-family: var(--font-geist), var(--font-inter), ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
+
+/* Filled primary buttons and links sit on a 2px hard shadow and press into
+   it when clicked, so every main action feels like the framed cards. */
+:where(button, a).bg-primary:not(:disabled) {
+  box-shadow: 2px 2px 0 0 hsl(var(--edge));
+  transition-property: color, background-color, border-color, transform, box-shadow;
+  transition-duration: 120ms;
+}
+:where(button, a).bg-primary:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 0 hsl(var(--edge));
+}
+
+/* A key figure (balance, totals): purple, in Geist, with tabular digits. */
+.figure {
+  color: hsl(var(--primary-ink));
+  font-family: var(--font-geist), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

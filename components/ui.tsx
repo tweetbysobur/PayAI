@@ -8,7 +8,7 @@ import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
  * Used for KPI tiles so balances/volumes settle in rather than snapping — a
  * small premium cue. Respects reduced motion by snapping immediately.
  */
-export function CountUp({ value, decimals = 0, duration = 700, className = "" }: { value: number; decimals?: number; duration?: number; className?: string }) {
+export function CountUp({ value, decimals = 0, duration = 700, className = "", prefix = "" }: { value: number; decimals?: number; duration?: number; className?: string; prefix?: string }) {
   const [display, setDisplay] = useState(value);
   const fromRef = useRef(value);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function CountUp({ value, decimals = 0, duration = 700, className = "" }:
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value, duration]);
-  return <span className={className}>{display.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}</span>;
+  return <span className={className}>{prefix}{display.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}</span>;
 }
 
 export function Card({
@@ -48,7 +48,7 @@ export function Card({
       initial={reduceMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
-      className={`rounded-xl surface-purple p-5 sm:p-6 ${className}`}
+      className={`rounded-xl frame bg-panel p-5 sm:p-6 ${className}`}
     >
       {(title || right) && (
         <div className="mb-4 flex items-center justify-between">

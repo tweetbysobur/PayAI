@@ -67,7 +67,7 @@ export function AnalyticsTabContent() {
             {loading ? (
               <Skeleton className="h-7 w-24" />
             ) : (
-              <p className="flex items-center gap-1.5 text-xl font-semibold text-foreground">
+              <p className="figure flex items-center gap-1.5 text-xl font-semibold">
                 {k.coin && a && <TokenLogo token={a.revenue.currency} size={16} />}{k.value}
               </p>
             )}

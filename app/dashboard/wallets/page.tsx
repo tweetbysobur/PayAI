@@ -380,7 +380,7 @@ export default function Wallets() {
               <motion.div key={k.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05, duration: 0.3 }}>
                 <Card className="p-5">
                   <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-primary/12 text-primary-ink"><k.icon size={16} /></div>
-                  <p className="text-xl font-semibold tracking-tight text-foreground [font-variant-numeric:tabular-nums]">{k.value}</p>
+                  <p className="figure text-xl font-semibold">{k.value}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{k.sub ?? k.label}</p>
                 </Card>
               </motion.div>

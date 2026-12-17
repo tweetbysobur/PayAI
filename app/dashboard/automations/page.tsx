@@ -537,7 +537,7 @@ export default function AutomationsPage() {
       {Object.keys(reserved).length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
-          className="rounded-xl surface-purple p-5"
+          className="rounded-xl frame bg-panel p-5"
         >
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-input text-muted-foreground">
@@ -620,7 +620,7 @@ export default function AutomationsPage() {
           {upcoming.length > 0 && (
           <section aria-labelledby="coming-up">
             <SectionHeader id="coming-up" title="Coming up" />
-            <div className="rounded-xl surface-purple px-4">
+            <div className="rounded-xl frame bg-panel px-4">
               {(
                 <ul className="divide-y divide-border">
                   {upcoming.map((a) => (
@@ -698,7 +698,7 @@ export default function AutomationsPage() {
             <SectionHeader id="automation-activity" title="What happened" right={runs.length > 0 ? <span className="text-xs text-muted-foreground">{runs.length} run{runs.length === 1 ? "" : "s"}</span> : undefined} />
             {runs.length === 0
               ? <div className="border-y border-border"><PEmptyState compact title="No runs yet." hint="Every run appears here with its onchain receipt, whether it was sent, blocked or failed." /></div>
-              : <div className="rounded-xl surface-purple px-4 py-4"><ActivityFeed runs={runs} /></div>}
+              : <div className="rounded-xl frame bg-panel px-4 py-4"><ActivityFeed runs={runs} /></div>}
           </section>
         </>
       )}
@@ -767,7 +767,7 @@ function AutomationTimeline({ a }: { a: Automation }) {
 
 
 function AnalyticsTile({ label, value }: { label: string; value: ReactNode }) {
-  return <div className="rounded-xl surface-purple p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1.5 text-lg font-semibold tracking-tight text-foreground">{value}</p></div>;
+  return <div className="rounded-xl frame bg-panel p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="figure mt-1.5 text-xl font-semibold">{value}</p></div>;
 }
 
 /** One unified, chronological activity feed — every run across every

@@ -138,7 +138,7 @@ export function TokenSelector({ value, onChange, walletAddress, disabled }: {
           <motion.div
             initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
-            className="absolute left-0 top-full z-30 mt-2 w-full min-w-[22rem] overflow-hidden rounded-xl border border-border bg-panel shadow-2xl"
+            className="absolute left-0 top-full z-30 mt-2 w-full min-w-[22rem] overflow-hidden rounded-xl frame bg-panel"
           >
             <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
               <Search size={14} className="shrink-0 text-muted-foreground" />

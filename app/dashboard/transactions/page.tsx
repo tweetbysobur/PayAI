@@ -182,7 +182,7 @@ function TransactionsTabContent() {
         </div>
       )}
 
-      <div className={!loading && wallet.address && filtered.length > 0 ? "rounded-xl surface-purple px-4" : "border-b border-border"}>
+      <div className={!loading && wallet.address && filtered.length > 0 ? "rounded-xl frame bg-panel px-4" : "border-b border-border"}>
         {loading ? (
           <div className="py-4"><SkeletonRows rows={5} /></div>
         ) : !wallet.address ? (

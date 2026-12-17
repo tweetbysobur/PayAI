@@ -590,7 +590,7 @@ export function PlanCard({ planRef, onEdit }: {
     onEdit(data.review.request);
   }
 
-  const shell = "w-full max-w-md rounded-xl surface-purple";
+  const shell = "w-full max-w-md rounded-xl frame bg-panel";
 
   if (!data) {
     return (

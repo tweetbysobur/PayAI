@@ -18,8 +18,8 @@ function runScript({ cookie = "", stored = null as string | null, prefersLight =
 }
 
 describe("the pre-paint theme script", () => {
-  it("defaults to dark — the current look stays the default", () => {
-    expect(runScript()).toEqual({ theme: "dark", scheme: "dark" });
+  it("defaults to light, the PayAI brand look", () => {
+    expect(runScript()).toEqual({ theme: "light", scheme: "light" });
   });
   it("applies a saved light choice from the cookie", () => {
     expect(runScript({ cookie: "a=1; payai-theme=light; b=2" }).theme).toBe("light");
@@ -32,8 +32,8 @@ describe("the pre-paint theme script", () => {
     expect(runScript({ cookie: "payai-theme=system", prefersLight: false }).theme).toBe("dark");
   });
   it("ignores garbage and never throws, even with storage blocked", () => {
-    expect(runScript({ cookie: "payai-theme=<script>", stored: "neon" }).theme).toBe("dark");
-    expect(runScript({ storageThrows: true }).theme).toBe("dark");
+    expect(runScript({ cookie: "payai-theme=<script>", stored: "neon" }).theme).toBe("light");
+    expect(runScript({ storageThrows: true }).theme).toBe("light");
   });
 });
 
