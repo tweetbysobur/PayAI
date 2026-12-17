@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Mail, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { MonadMark } from "@/components/MonadMark";
-import { XMark } from "@/components/BrandIcons";
 import { MONAD_EXPLORER } from "@/lib/monad/public";
 import { APP_ORIGIN, DOCS_ORIGIN } from "@/lib/hosts";
 
@@ -31,34 +30,81 @@ import { APP_ORIGIN, DOCS_ORIGIN } from "@/lib/hosts";
 const SUPPORT_EMAIL = "support@usepayai.xyz";
 const X_URL = "https://x.com/usepayAI";
 
-const FOOTER_COLUMNS = [
+type FooterLink = { label: string; href: string; external?: boolean };
+
+const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
       // Onboarding is /auth now; /connect is the secondary external-wallet
       // path, so sending new visitors there skipped the primary experience.
-      { label: "Launch PayAI", href: `${APP_ORIGIN}/auth`, internal: true },
-      { label: "Product", href: "/product", internal: true },
-      { label: "How it works", href: "/how-it-works", internal: true },
-      { label: "How to ask", href: "/how-it-works#how-to-ask", internal: true },
-      { label: "Security", href: "/security", internal: true },
+      { label: "Launch PayAI", href: `${APP_ORIGIN}/auth` },
+      { label: "Product", href: "/product" },
+      { label: "How it works", href: "/how-it-works" },
+      { label: "How to ask", href: "/how-it-works#how-to-ask" },
+      { label: "Security", href: "/security" },
     ],
   },
   {
     title: "Resources",
     links: [
-      { label: "Monad Explorer", href: MONAD_EXPLORER, internal: false },
-      { label: "Docs", href: DOCS_ORIGIN, internal: true },
-      { label: "Support", href: `${APP_ORIGIN}/dashboard/help?tab=support`, internal: true },
-      { label: "Privacy Policy", href: "/privacy", internal: true },
-      { label: "Terms of Service", href: "/terms", internal: true },
+      { label: "Docs", href: DOCS_ORIGIN },
+      { label: "Support", href: `${APP_ORIGIN}/dashboard/help?tab=support` },
+      { label: "Monad Explorer", href: MONAD_EXPLORER, external: true },
     ],
   },
+  {
+    title: "Contact",
+    links: [
+      { label: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
+      { label: "X @usepayAI", href: X_URL, external: true },
+    ],
+  },
+];
+
+const LEGAL: FooterLink[] = [
+  { label: "Privacy Policy", href: "/privacy" },
+  { label: "Terms of Service", href: "/terms" },
 ];
 
 interface Onchain {
   configured?: boolean;
   contracts?: { executorExplorer: string; forwarderExplorer?: string | null; tradeExecutorExplorer?: string | null };
+}
+
+const LINK =
+  "inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+function FooterAnchor({ link, className = LINK }: { link: FooterLink; className?: string }) {
+  if (link.external) {
+    return (
+      <a href={link.href} target="_blank" rel="noreferrer" className={className}>
+        {link.label}
+        <ArrowUpRight size={13} aria-hidden className="text-muted-foreground/60" />
+      </a>
+    );
+  }
+  if (link.href.startsWith("mailto:")) {
+    return <a href={link.href} className={className}>{link.label}</a>;
+  }
+  return <Link href={link.href} className={className}>{link.label}</Link>;
+}
+
+/** A corner tick of the frame, matching the landing page's framed header. */
+const TICK = "pointer-events-none absolute h-2.5 w-2.5 border-edge";
+
+/** One live contract: a dot and the contract's name, linked to the explorer. */
+function ContractLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href} target="_blank" rel="noreferrer"
+      className="inline-flex items-center gap-2 rounded-sm font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />
+      {children}
+      <ArrowUpRight size={12} aria-hidden className="text-muted-foreground/60" />
+    </a>
+  );
 }
 
 export function SiteFooter() {
@@ -68,100 +114,76 @@ export function SiteFooter() {
     fetch("/api/onchain").then((r) => r.json()).then(setOnchain).catch(() => {});
   }, []);
 
+  const c = onchain?.configured ? onchain.contracts : undefined;
+  // Prefer the interactive-payment forwarder (the contract users' own
+  // payments flow through); fall back to the executor if it isn't configured.
+  const forwarder = c ? c.forwarderExplorer || c.executorExplorer : null;
+  const trade = c?.tradeExecutorExplorer || null;
+
   return (
-    <footer className="border-t border-border bg-panel/40">
-      <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20">
-        <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="col-span-2 sm:col-span-3 lg:col-span-2">
-            <Link href="/" className="flex items-center gap-2">
-              <Logo size={26} />
-              <span className="text-base font-semibold text-foreground">PayAI</span>
-            </Link>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              PayAI turns intent into onchain execution on Monad. Tell it what you want done,
-              review the plan, approve. Operated by UsePayAI.
-            </p>
-            <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <MonadMark size={12} /> Built on Monad Mainnet
+    <footer className="border-t border-border">
+      <div className="mx-auto max-w-7xl px-3 py-10 sm:px-6 sm:py-14">
+        {/* The same frame as the landing page's header, so the page opens and
+            closes on one shape. */}
+        <div className="relative border border-border bg-background">
+          <span aria-hidden className={`${TICK} -left-1 -top-1 border-l-[1.5px] border-t-[1.5px]`} />
+          <span aria-hidden className={`${TICK} -right-1 -top-1 border-r-[1.5px] border-t-[1.5px]`} />
+          <span aria-hidden className={`${TICK} -bottom-1 -left-1 border-b-[1.5px] border-l-[1.5px]`} />
+          <span aria-hidden className={`${TICK} -bottom-1 -right-1 border-b-[1.5px] border-r-[1.5px]`} />
+
+          <div className="grid gap-10 px-5 py-10 sm:px-8 sm:py-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)] lg:gap-16">
+            <div>
+              <Link href="/" aria-label="PayAI home" className="inline-flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Logo size={32} />
+                <span className="text-base font-semibold text-foreground">PayAI</span>
+              </Link>
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                Turn natural language intent to onchain execution on Monad.
+              </p>
+
+              <div className="mt-8 border-t border-border pt-5">
+                <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <MonadMark size={14} /> Monad Mainnet
+                </p>
+                {(forwarder || trade) && (
+                  <ul className="mt-3 space-y-2">
+                    {forwarder && (
+                      <li><ContractLink href={forwarder}>PayAIForwarder Live on Monad</ContractLink></li>
+                    )}
+                    {trade && (
+                      // Shown only once it's genuinely live (see /api/onchain's gating).
+                      <li><ContractLink href={trade}>PayAITradeExecutor Live on Monad</ContractLink></li>
+                    )}
+                  </ul>
+                ) /* Unknown status shows nothing, not a "status unavailable" label. */}
+              </div>
             </div>
+
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
+              {FOOTER_COLUMNS.map((col) => (
+                <div key={col.title} className={col.title === "Contact" ? "col-span-2 sm:col-span-1" : undefined}>
+                  <p className="text-sm font-medium text-foreground">{col.title}</p>
+                  <ul className="mt-4 space-y-3">
+                    {col.links.map((l) => (
+                      <li key={l.label} className="min-w-0 break-words"><FooterAnchor link={l} /></li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
           </div>
 
-          {FOOTER_COLUMNS.map((col) => (
-            <div key={col.title}>
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{col.title}</p>
-              <ul className="mt-4 space-y-3">
-                {col.links.map((l) => {
-                  const external = !l.internal;
-                  const Anchor = external ? "a" : Link;
-                  return (
-                    <li key={l.label}>
-                      <Anchor
-                        href={l.href}
-                        {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-                        className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      >
-                        {l.label}
-                        {external && <ArrowUpRight size={13} aria-hidden className="text-muted-foreground/60" />}
-                      </Anchor>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-12 flex items-center gap-3 border-t border-border pt-8">
-          <a
-            href={`mailto:${SUPPORT_EMAIL}`} aria-label="Email PayAI support"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-all duration-150 hover:border-primary/40 hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Mail size={16} />
-          </a>
-          <a
-            href={X_URL} target="_blank" rel="noreferrer" aria-label="PayAI on X"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-all duration-150 hover:border-primary/40 hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <XMark size={15} />
-          </a>
-        </div>
-
-        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row">
-          <p>© {new Date().getFullYear()} UsePayAI. All rights reserved.</p>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-            <span className="flex items-center gap-1.5"><MonadMark size={11} /> Powered by Monad Mainnet</span>
-            {onchain?.configured && onchain.contracts && (onchain.contracts.forwarderExplorer || onchain.contracts.executorExplorer) ? (
-              // One live-contract badge. Prefer the interactive-payment
-              // forwarder (the contract users' own payments flow through);
-              // fall back to the executor if the forwarder isn't configured.
-              <>
-              <span className="hidden h-3 w-px bg-border sm:inline" />
-              <a
-                href={onchain.contracts.forwarderExplorer || onchain.contracts.executorExplorer}
-                target="_blank" rel="noreferrer"
-                className="flex items-center gap-1.5 text-success transition-colors hover:text-success/80"
-              >
-                <BadgeCheck size={13} /> PayAIForwarder Live on Monad
-              </a>
-              </>
-            ) : null /* Unknown status shows nothing, not a "status unavailable" label. */}
-            {onchain?.configured && onchain.contracts?.tradeExecutorExplorer ? (
-              // A second badge for the interactive-trade executor, shown only
-              // once it's genuinely live (see /api/onchain's gating).
-              <>
-                <span className="hidden h-3 w-px bg-border sm:inline" />
-                <a
-                  href={onchain.contracts.tradeExecutorExplorer}
-                  target="_blank" rel="noreferrer"
-                  className="flex items-center gap-1.5 text-success transition-colors hover:text-success/80"
-                >
-                  <BadgeCheck size={13} /> PayAITradeExecutor Live on Monad
-                </a>
-              </>
-            ) : null}
+          <div className="flex flex-col gap-3 border-t border-border px-5 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <p>© {new Date().getFullYear()} UsePayAI. All rights reserved.</p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+              {LEGAL.map((l) => (
+                <li key={l.label}><FooterAnchor link={l} className={LINK.replace("text-sm", "text-xs")} /></li>
+              ))}
+            </ul>
           </div>
         </div>
-        <p className="mt-4 max-w-2xl text-[11px] leading-relaxed text-muted-foreground">
+
+        <p className="mt-5 max-w-2xl px-1 text-[11px] leading-relaxed text-muted-foreground">
           UsePayAI (usepayai.xyz, @usepayAI) is not affiliated with PayAI Network, payai.network, or the $PAYAI token.
         </p>
       </div>
