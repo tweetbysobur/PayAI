@@ -48,7 +48,7 @@ export function UseCasesSection() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {USE_CASES.map((u, i) => (
             <motion.div key={u.title} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ delay: (i % 3) * 0.05, duration: 0.3 }}>
-              <div className="h-full rounded-xl surface-purple p-6 sm:p-7 transition-colors">
+              <div className="h-full rounded-xl surface-purple frame p-6 sm:p-7 transition-colors">
                 <div className="mb-6 flex text-primary"><u.icon size={22} /></div>
                 <h3 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{u.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{u.body}</p>
@@ -247,7 +247,7 @@ export function AutomationTimelineSection() {
           </p>
         </div>
 
-        <div className="mt-10 overflow-hidden rounded-xl surface-purple">
+        <div className="mt-10 overflow-hidden rounded-xl surface-purple frame">
           {/* Desktop: one table, two phases. */}
           <table className="hidden w-full border-collapse md:table">
             <caption className="sr-only">The stages of a Payment Automation, who carries out each one, and when</caption>
@@ -299,7 +299,7 @@ export function SecuritySection() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TECHNOLOGY.map((t, i) => (
             <motion.div key={t.title} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ delay: i * 0.05, duration: 0.35 }}>
-              <div className="h-full rounded-xl surface-purple p-6 sm:p-7 transition-colors">
+              <div className="h-full rounded-xl surface-purple frame p-6 sm:p-7 transition-colors">
                 <div className="mb-6 flex text-primary"><t.icon size={22} /></div>
                 <h3 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{t.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t.body}</p>

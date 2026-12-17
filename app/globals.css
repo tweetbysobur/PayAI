@@ -84,6 +84,9 @@
      reads as a raised block, not a floating blur. --edge is the outline
      (lavender on dark, near-black ink on light), --offset the shadow. */
   --edge: 258 84% 75%;             /* #a98bf5 */
+  /* The page's own outline colour, kept for purple cards, which redefine
+     --edge for what sits inside them. Resolves per theme. */
+  --page-edge: var(--edge);
   --offset: 262 83% 58%;           /* #7c3aed */
 }
 
@@ -216,6 +219,13 @@ body {
   --info: 205 100% 91%;
   --edge: 263 70% 30%;
   --offset: 263 70% 30%;
+}
+/* A framed purple card: a violet offset would melt into the card, so the
+   outline and the offset both take the page's outline colour (ink on light,
+   lavender on dark), the same frame the app's cards use. */
+.surface-purple.frame {
+  border-color: hsl(var(--page-edge));
+  box-shadow: 4px 4px 0 0 hsl(var(--page-edge));
 }
 /* The Monad mark is drawn in its own purple, which vanishes on this card;
    use its white form here. */

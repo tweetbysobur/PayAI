@@ -46,7 +46,7 @@ export function HowToAskSection() {
 
         <ul className="mt-12 grid gap-4 md:grid-cols-2">
           {GUIDE.map((g) => (
-            <li key={g.title} className="flex flex-col rounded-2xl surface-purple p-6 sm:p-7">
+            <li key={g.title} className="flex flex-col rounded-2xl surface-purple frame p-6 sm:p-7">
               <h3 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{g.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{g.body}</p>
               <ul className="mt-5 space-y-2">

@@ -33,7 +33,7 @@ export function AutomationWorkflow({ active = true }: { active?: boolean }) {
 
   return (
     <div className="relative">
-      <div className="overflow-hidden rounded-2xl surface-purple">
+      <div className="overflow-hidden rounded-2xl surface-purple frame">
         {/* Browser chrome */}
         <div className="flex items-center gap-2 border-b border-border bg-background px-4 py-2.5">
           <span className="h-2 w-2 rounded-full bg-border" />

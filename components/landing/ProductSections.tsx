@@ -90,7 +90,7 @@ export function CoreProductSection() {
               key={c.label}
               initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }} transition={{ delay: i * 0.08, duration: 0.4 }}
-              className="flex flex-col rounded-2xl surface-purple p-6 sm:p-7"
+              className="flex flex-col rounded-2xl surface-purple frame p-6 sm:p-7"
             >
               <p className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
                 <c.icon size={18} aria-hidden />
@@ -149,7 +149,7 @@ export function IntentToExecutionSection() {
         <motion.div
           initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.5 }}
-          className="overflow-hidden rounded-2xl surface-purple"
+          className="overflow-hidden rounded-2xl surface-purple frame"
         >
           <div aria-hidden className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
 
@@ -235,7 +235,7 @@ export function CapabilitiesSection() {
               key={c.title}
               initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }} transition={{ delay: (i % 3) * 0.05, duration: 0.3 }}
-              className="flex items-center gap-3.5 rounded-xl surface-purple p-5"
+              className="flex items-center gap-3.5 rounded-xl surface-purple frame p-5"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center text-primary">
                 <c.icon size={21} />
@@ -314,7 +314,7 @@ export function VerificationSection() {
               key={c.title}
               initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }} transition={{ delay: i * 0.06, duration: 0.3 }}
-              className="rounded-xl surface-purple p-6 sm:p-7"
+              className="rounded-xl surface-purple frame p-6 sm:p-7"
             >
               <span className="mb-6 flex text-primary">
                 {c.brand ? <MonadMark size={22} /> : <c.icon size={22} />}
@@ -352,7 +352,7 @@ export function IntentExamplesSection() {
               key={e}
               initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-40px" }} transition={{ delay: i * 0.06, duration: 0.3 }}
-              className="flex items-center gap-3 rounded-xl surface-purple px-4 py-3.5 text-left"
+              className="flex items-center gap-3 rounded-xl surface-purple frame px-4 py-3.5 text-left"
             >
               <Sparkles size={14} className="shrink-0 text-primary-ink" />
               <p className="text-sm text-foreground">&ldquo;{e}&rdquo;</p>
