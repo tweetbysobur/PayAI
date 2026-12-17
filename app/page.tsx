@@ -141,7 +141,7 @@ function Hero() {
     // Keyed on the motion preference: it is only known after the first
     // client render, and remounting lands reduced motion on the final state.
     <section key={reduce ? "still" : "moving"} className="relative">
-      <div className="mx-auto max-w-7xl px-3 pb-14 sm:px-6 sm:pb-20">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6">
         <div className="flex flex-col items-center px-2 pb-10 pt-14 text-center sm:pb-16 sm:pt-24">
           <h1 aria-label={HEADLINE}
             className="max-w-[70rem] text-[clamp(2.1rem,5.4vw,4.15rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-foreground"
