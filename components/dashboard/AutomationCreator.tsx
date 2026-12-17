@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { X, CheckCircle2, ArrowRight } from "lucide-react";
+import { X, Check, ChevronLeft, ChevronRight, FingerprintPattern } from "lucide-react";
 import { encodeFunctionData, parseUnits, type Hex } from "viem";
-import { Badge, Button, Input } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { useWalletService as useWallet } from "@/lib/wallet-service/WalletServiceContext";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
@@ -15,12 +14,12 @@ import { AUTOMATION_VAULT_ABI } from "@/lib/monad/abi";
 import { toParseableAmount } from "@/lib/monad/verify";
 import { feeOnTop, fromUnits, toUnits } from "@/lib/payment/feeOnTop";
 import { fundingSummary } from "@/lib/automation/fundingSummary";
-import type { TemplateCategory } from "@/lib/automation/templates";
+import { TEMPLATES, canLaunchWorkflow, type AutomationTemplate, type TemplateCategory } from "@/lib/automation/templates";
+import { fetchHistory } from "@/lib/hooks/historyFetch";
 import {
   NATIVE_TOKEN_ADDRESS, ERC20_APPROVE_ABI, PURPOSES,
   autoId32, confirmTx, rememberPendingReservation, forgetPendingReservation,
   signatureMessage, cadenceLabel, annualVolume, countOccurrences, money, short,
-  Info, ReviewGrid,
   type Automation, type AutomationSeed, type Cadence, type IntervalUnit,
   type EndMode, type EndCondition, type FundingMode, type OnchainConfig,
 } from "@/components/dashboard/automationShared";
@@ -33,6 +32,13 @@ import {
  * ERC-20 approval / vault reserve, same signed POST /api/automations, same
  * validation and error handling. Nothing about the creation logic changed in
  * the move — only its file home, so it can be mounted in two places.
+ *
+ * Layout (Dec 2026, the approved "New automation" design): six steps on a
+ * left rail (Template, Recipient, Amount, Schedule, Purpose, Fund and sign),
+ * the step in a framed card, and a running summary beside it. On the
+ * Automations page it renders in place of the list (`inline`); Ask PayAI and
+ * the command bar still open it as a dialog. Only the presentation changed:
+ * creation still runs through create() below, unchanged.
  */
 /** yyyy-mm-dd and hh:mm of an instant on the viewer's own calendar, for
  *  <input type="date"> / <input type="time">. Exported for tests. */
@@ -45,11 +51,22 @@ export function localTimeInput(ms: number): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export function AutomationCreator({ open, seed, onClose, onCreated }: { open: boolean; seed?: AutomationSeed | null; onClose: () => void; onCreated: (created?: { nextRun: number; cadence: Cadence; amount: number; token: string; recipient: string; domain: string | null }) => void }) {
+export function AutomationCreator({ open, seed, inline = false, onClose, onCreated }: { open: boolean; seed?: AutomationSeed | null; inline?: boolean; onClose: () => void; onCreated: (created?: { nextRun: number; cadence: Cadence; amount: number; token: string; recipient: string; domain: string | null }) => void }) {
   const wallet = useWallet();
   const { toast } = useToast();
-  useModalA11y(open, onClose);
+  useModalA11y(open && !inline, onClose);
   const [step, setStep] = useState(1);
+  /** Furthest step reached; the rail only opens steps up to here. */
+  const [maxStep, setMaxStep] = useState(1);
+  /** Which template started this, for the summary. null = built from scratch. */
+  const [templateName, setTemplateName] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [done, setDone] = useState<{ name: string; amount: string; to: string; firstRun: number } | null>(null);
+  /** USDC and MON from the verified token list, for the quick toggle. */
+  const [quick, setQuick] = useState<Partial<Record<"USDC" | "MON", TokenInfo>>>({});
+  const [otherToken, setOtherToken] = useState(false);
+  /** People this wallet has paid before, newest first, from its own history. */
+  const [people, setPeople] = useState<{ to: string; label: string }[]>([]);
   const [recipientInput, setRecipientInput] = useState("");
   const [resolved, setResolved] = useState<{ recipient: string; domain: string | null } | null>(null);
   const [recipientError, setRecipientError] = useState<string | null>(null);
@@ -90,7 +107,9 @@ export function AutomationCreator({ open, seed, onClose, onCreated }: { open: bo
 
   useEffect(() => {
     if (!open) return;
-    setStep(1); setRecipientError(null);
+    // A seed (a duplicate, or a draft from Ask PayAI) already chose what to
+    // automate, so it opens on Recipient with the template step done.
+    setStep(seed ? 2 : 1); setMaxStep(seed ? 2 : 1); setRecipientError(null); setDone(null); setOtherToken(false);
     if (seed) {
       // Pre-fill from either a duplicated automation or an AI-parsed draft —
       // either way, the recipient still goes through the same live
@@ -132,9 +151,12 @@ export function AutomationCreator({ open, seed, onClose, onCreated }: { open: bo
       if (seed.fundingMode) setFundingMode(seed.fundingMode);
       if (seed.endMode) setEndMode(seed.endMode);
       setTemplateMeta(seed.templateId && seed.templateCategory ? { id: seed.templateId, category: seed.templateCategory } : null);
+      const seededTemplate = seed.templateId ? TEMPLATES.find((t) => t.id === seed.templateId) : undefined;
+      setTemplateName(seededTemplate ? sentenceCase(seededTemplate.name) : seed.amount != null ? "Your draft" : "Your own");
+      setName(seed.memo && seed.memo !== seedPurpose ? seed.memo : (seededTemplate ? sentenceCase(seededTemplate.name) : seedPurpose ?? ""));
     } else {
-      setRecipientInput(""); setResolved(null); setTokenInfo(null); setAmount(""); setPurpose("Savings"); setCustomPurpose("");
-      setFundingMode("wallet"); setEndMode("never"); setTemplateMeta(null);
+      setRecipientInput(""); setResolved(null); setTokenInfo(null); setAmount(""); setPurpose(""); setCustomPurpose("");
+      setFundingMode("wallet"); setEndMode("never"); setTemplateMeta(null); setTemplateName(null); setName("");
     }
   }, [open, seed]);
 
@@ -157,8 +179,76 @@ export function AutomationCreator({ open, seed, onClose, onCreated }: { open: bo
     if (!open) return;
     let cancelled = false;
     fetch("/api/automation-config").then((r) => r.json()).then((c: OnchainConfig) => { if (!cancelled) setConfig(c); }).catch(() => {});
+    for (const sym of ["USDC", "MON"] as const) {
+      fetch(`/api/tokens?q=${sym}`).then((r) => r.json())
+        .then((j) => {
+          const t = j.success ? (j.tokens as TokenInfo[]).find((x) => x.symbol.toUpperCase() === sym) : undefined;
+          if (!cancelled && t) setQuick((q) => ({ ...q, [sym]: t }));
+        })
+        .catch(() => {});
+    }
     return () => { cancelled = true; };
   }, [open]);
+
+  // A fresh automation starts in USDC once the verified USDC entry is known.
+  useEffect(() => {
+    if (open && !tokenInfo && !seed?.token && !seed?.tokenAddress && quick.USDC) setTokenInfo(quick.USDC);
+  }, [open, tokenInfo, seed, quick.USDC]);
+
+  // "People you've paid": recipients of this wallet's own sent payments,
+  // newest first, one chip each. Nothing is shown when there are none.
+  useEffect(() => {
+    if (!open || !wallet.address) { setPeople([]); return; }
+    let live = true;
+    fetchHistory(wallet.address)
+      .then((j) => {
+        if (!live) return;
+        type Row = { at: string | number; decision: string; recipient?: string | null; domain?: string | null };
+        const seen = new Set<string>();
+        const out: { to: string; label: string }[] = [];
+        for (const h of [...((j.history ?? []) as Row[])].sort((x, y) => Number(new Date(y.at)) - Number(new Date(x.at)))) {
+          if (h.decision !== "executed" || !h.recipient) continue;
+          const key = h.recipient.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ to: h.domain ?? h.recipient, label: h.domain ?? short(h.recipient) });
+          if (out.length === 6) break;
+        }
+        setPeople(out);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [open, wallet.address]);
+
+  /** Step 1: a template seeds the same defaults the old picker did. */
+  function pickTemplate(t: AutomationTemplate | null) {
+    if (t && !canLaunchWorkflow(t)) return;
+    if (t) {
+      const d = t.defaults;
+      const sym = (d.token ?? "USDC").toUpperCase();
+      const q = sym === "USDC" || sym === "MON" ? quick[sym as "USDC" | "MON"] : undefined;
+      if (q) setTokenInfo(q);
+      else if (d.token) fetch(`/api/tokens?q=${encodeURIComponent(d.token)}`).then((r) => r.json()).then((j) => { if (j.success && j.tokens[0]) setTokenInfo(j.tokens[0]); }).catch(() => {});
+      if (d.cadence) setCadence(d.cadence);
+      if (d.intervalCount != null) setIntervalCount(String(d.intervalCount));
+      if (d.intervalUnit) setIntervalUnit(d.intervalUnit);
+      setPurpose(d.purpose && PURPOSES.includes(d.purpose) ? d.purpose : ""); setCustomPurpose("");
+      setFundingMode(d.fundingMode ?? "wallet");
+      setEndMode(d.endMode ?? "never");
+      setTemplateMeta({ id: t.id, category: t.category });
+      setTemplateName(sentenceCase(t.name));
+      setName(sentenceCase(t.name));
+    } else {
+      setCadence("monthly"); setPurpose(""); setCustomPurpose(""); setFundingMode("wallet"); setEndMode("after_count");
+      setTemplateMeta(null); setTemplateName("Your own"); setName("");
+    }
+    go(2);
+  }
+
+  function go(n: number) {
+    setStep(n);
+    setMaxStep((m) => Math.max(m, n));
+  }
 
   // Wallet Automation needs an ERC-20 allowance: any non-native token works
   // directly; native MON only works if WMON is configured. When unavailable
@@ -247,6 +337,8 @@ export function AutomationCreator({ open, seed, onClose, onCreated }: { open: bo
         walletAddress: wallet.address, recipient: recipientInput, amount: amountNum, token: tokenInfo.symbol, tokenAddress: tokenInfo.address, cadence,
         intervalCount: Number(intervalCount), intervalUnit, startAt, timezone, purpose: finalPurpose,
         signature, signatureMessage: message, fundingMode, endCondition,
+        // The name shown on the list. Stored as the memo; not part of what is signed.
+        memo: name.trim() || finalPurpose,
         ...(templateMeta ? { templateId: templateMeta.id, templateCategory: templateMeta.category } : {}),
       };
 
@@ -302,6 +394,12 @@ export function AutomationCreator({ open, seed, onClose, onCreated }: { open: bo
       // back to the funds — the automation itself is.
       if (typeof body.id === "string") forgetPendingReservation(body.id);
       toast("Automation created");
+      setDone({
+        name: name.trim() || finalPurpose,
+        amount: money(amountNum, tokenInfo.symbol),
+        to: resolved.domain ?? short(resolved.recipient),
+        firstRun: typeof j.automation?.nextRun === "number" ? j.automation.nextRun : startAt,
+      });
       // Pass the real created fields back so a caller (Ask PayAI) can render a
       // success state from actual data — nextRun comes from the record the
       // server just returned, never invented. The standalone page ignores the
@@ -320,141 +418,307 @@ export function AutomationCreator({ open, seed, onClose, onCreated }: { open: bo
     }
   }
 
-  const canNext = step === 1 ? !!resolved : step === 2 ? !!tokenInfo && !invalidAmount && !feeNotCovered : step === 3 ? cadence !== "custom" || Number(intervalCount) > 0 : step === 4 ? Number.isFinite(startAt) && startAt > Date.now() - 60_000 : step === 5 ? !!finalPurpose : true;
+  const finalCount = Math.max(1, Math.floor(Number(endCount) || 1));
+  const endValid = cadence === "once" || endMode === "never"
+    || (endMode === "after_count" ? Number(endCount) >= 1 : Number.isFinite(endUntilMs) && endUntilMs >= startAt);
+  const startOk = Number.isFinite(startAt) && startAt > Date.now() - 60_000;
+  const canNext =
+    step === 1 ? templateName != null
+    : step === 2 ? !!resolved
+    : step === 3 ? !!tokenInfo && !invalidAmount && !feeNotCovered
+    : step === 4 ? startOk && (cadence !== "custom" || Number(intervalCount) > 0) && endValid
+    : step === 5 ? !!finalPurpose && !!name.trim()
+    : true;
 
+  const sym = tokenInfo?.symbol ?? "";
+  const howOften = cadence === "custom" ? `Every ${intervalCount || "?"} ${intervalUnit}` : cadenceLabel({ cadence });
+  const firstRunText = Number.isFinite(startAt) ? whenText(startAt) : "Not set";
+  const endsText = cadence === "once" ? "After one payment" : endMode === "never" ? "No end date" : endMode === "after_count" ? `After ${finalCount} payment${finalCount === 1 ? "" : "s"}` : `By ${new Date(endUntilMs).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+  const tokenChoice: "USDC" | "MON" | "other" | null = !tokenInfo ? null : tokenInfo.symbol.toUpperCase() === "USDC" ? "USDC" : tokenInfo.symbol.toUpperCase() === "MON" ? "MON" : "other";
+
+  // The plain total for the funding step, built only from the same exact
+  // figures create() signs. Nothing here is estimated except where it says so.
+  const totalLine = !summary
+    ? "PayAI's fee couldn't be read yet, so the total isn't shown. Nothing is approved or set aside until it is."
+    : occurrences != null
+      ? `${occurrences} payment${occurrences === 1 ? "" : "s"} of ${summary.perPayment}, plus ${summary.feePerPayment} PayAI fee each. ${summary.total} in total. ${fundingMode === "reserved" ? "All of it is set aside when you sign." : "Each payment leaves your wallet only when it is due."}`
+      : fundingMode === "reserved"
+        ? `No end date, so only the next payment (${summary.perRunTotal}) is set aside. Add an end to set aside the whole run.`
+        : `No end date. You approve about a year at a time (about ${money(walletBudgetAmount, sym)}), and money only moves on each payment day.`;
+
+  const summaryRows: { k: string; v: string | null; accent?: boolean }[] = [
+    { k: "Template", v: templateName },
+    { k: "To", v: resolved ? (resolved.domain ?? short(resolved.recipient)) : null },
+    { k: "Each payment", v: amountNum > 0 && tokenInfo ? money(amountNum, sym) : null, accent: true },
+    { k: "How often", v: maxStep >= 4 ? howOften : null },
+    { k: "First payment", v: maxStep >= 4 ? firstRunText : null },
+    { k: "Ends", v: maxStep >= 4 ? endsText : null },
+    { k: "Purpose", v: finalPurpose || null },
+    { k: "Funding", v: maxStep >= 6 ? (fundingMode === "wallet" ? "From my wallet" : "Set aside now") : null },
+  ];
+
+  const signing = saving && !done;
+  const showNav = !signing && !done;
+
+  const body = (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {inline
+          ? <button type="button" onClick={onClose} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronLeft size={16} aria-hidden /> Automations</button>
+          : <h2 className="text-base font-semibold text-foreground">New automation</h2>}
+        <div className="flex items-center gap-3">
+          <p className="text-[13px] text-muted-foreground">Step {step} of 6</p>
+          {!inline && <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-input hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X size={16} /></button>}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-5">
+        <ol aria-label="Steps" className="flex w-full flex-row gap-1 overflow-x-auto lg:w-auto lg:max-w-[220px] lg:flex-[1_1_180px] lg:flex-col">
+          {STEPS.map((label, i) => {
+            const n = i + 1;
+            const cur = n === step;
+            const isDone = n < step || (n < maxStep && !cur);
+            const locked = n > maxStep || signing || !!done;
+            return (
+              <li key={label} className="shrink-0">
+                <button type="button" onClick={() => setStep(n)} disabled={locked} aria-current={cur ? "step" : undefined}
+                  className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed ${cur ? "bg-primary/10 text-foreground" : locked ? "text-muted-foreground/60" : "text-foreground hover:bg-input"}`}>
+                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${cur ? "bg-primary text-primary-foreground" : isDone ? "bg-primary/15 text-primary-ink" : "bg-input text-muted-foreground"}`}>
+                    {isDone && !cur ? <Check size={13} aria-hidden /> : n}
+                  </span>
+                  <span className="whitespace-nowrap">{label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <section aria-live="polite" className="min-w-0 flex-[3_1_460px] rounded-[10px] frame bg-panel p-6">
+          {step === 1 && <>
+            <StepHead title="What would you like to automate?" detail="Start from one of these, or set it up yourself." />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
+              {LAUNCHABLE.map((t) => (
+                <button key={t.id} type="button" aria-pressed={templateMeta?.id === t.id} onClick={() => pickTemplate(t)} className={choice(templateMeta?.id === t.id, "flex min-h-[84px] flex-col items-start gap-1 px-3.5 py-3")}>
+                  <span className="font-semibold">{sentenceCase(t.name)}</span>
+                  <span className="text-[13px] font-normal text-muted-foreground">{t.description}</span>
+                </button>
+              ))}
+              <button type="button" aria-pressed={templateName === "Your own"} onClick={() => pickTemplate(null)} className={choice(templateName === "Your own", "flex min-h-[84px] flex-col items-start gap-1 px-3.5 py-3")}>
+                <span className="font-semibold">Build your own</span>
+                <span className="text-[13px] font-normal text-muted-foreground">Pick every detail yourself.</span>
+              </button>
+            </div>
+            {COMING_SOON.length > 0 && <>
+              <p className="mb-2 mt-5 text-[13px] font-medium text-foreground/80">Coming soon</p>
+              <p className="mb-2.5 text-[13px] text-muted-foreground">Business, bulk, launchpad, NFT, DAO and creator payments need their own approval steps before they move real money.</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {COMING_SOON.map((n) => <li key={n} className="rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground">{n}</li>)}
+              </ul>
+            </>}
+          </>}
+
+          {step === 2 && <>
+            <StepHead title="Who gets paid?" detail="PayAI checks the name or address before you go on." />
+            <label htmlFor="auto-to" className={LABEL}>To</label>
+            <input id="auto-to" value={recipientInput} onChange={(e) => setRecipientInput(e.target.value)} placeholder=".nad name or 0x address" autoComplete="off" spellCheck={false} className={`${FIELD} h-12 text-[15px]`} />
+            {recipientInput.trim() && (
+              <p className="mt-2 flex items-center gap-2 text-[13px] text-foreground/80">
+                <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${resolved ? "bg-success" : recipientError ? "bg-danger" : "bg-muted-foreground"}`} />
+                {resolved ? <span>{resolved.domain ? `${resolved.domain} · ` : "Address checked · "}<span className="font-mono">{short(resolved.recipient)}</span></span> : recipientError ?? "Checking…"}
+              </p>
+            )}
+            {people.length > 0 && <>
+              <p className="mb-2 mt-4 text-[13px] text-muted-foreground">People you&apos;ve paid</p>
+              <div className="flex flex-wrap gap-2">
+                {people.map((p) => <button key={p.to} type="button" aria-pressed={recipientInput.trim().toLowerCase() === p.to.toLowerCase()} onClick={() => setRecipientInput(p.to)} className={choice(recipientInput.trim().toLowerCase() === p.to.toLowerCase(), "min-h-10 px-3.5")}>{p.label}</button>)}
+              </div>
+            </>}
+          </>}
+
+          {step === 3 && <>
+            <StepHead title="How much each time?" detail="This is the amount for one payment, not the total." />
+            <label htmlFor="auto-amount" className={LABEL}>Amount per payment</label>
+            <div className="flex items-center gap-3 rounded-[10px] border-[1.5px] border-border bg-panel py-2 pl-4 pr-2 focus-within:border-primary">
+              <input id="auto-amount" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className="figure h-[52px] min-w-0 flex-1 bg-transparent text-4xl font-semibold outline-none placeholder:text-foreground/25" />
+              <div role="group" aria-label="Token" className="flex shrink-0 gap-1 rounded-[10px] bg-input p-1">
+                {(["USDC", "MON"] as const).map((t) => (
+                  <button key={t} type="button" aria-pressed={tokenChoice === t} disabled={!quick[t]} onClick={() => { setTokenInfo(quick[t]!); setOtherToken(false); }} className={seg(tokenChoice === t)}>{t}</button>
+                ))}
+                <button type="button" aria-pressed={tokenChoice === "other" || otherToken} onClick={() => setOtherToken((v) => !v)} className={seg(tokenChoice === "other")}>{tokenChoice === "other" ? sym : "Other"}</button>
+              </div>
+            </div>
+            {(otherToken) && <div className="mt-3 max-w-xs"><TokenSelector value={tokenInfo} onChange={(t) => { setTokenInfo(t); setOtherToken(false); }} walletAddress={wallet.address} /></div>}
+            <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
+              <span>Balance {balanceLoading ? "…" : balance != null ? `${money(Number(balance), sym)}${balanceUsd ? ` (${balanceUsd})` : ""}` : "unknown"}</span>
+              {amountUsd && <span>About {amountUsd} a payment</span>}
+              <span>Network fee about {estimateGas} a run</span>
+            </div>
+            {amount && invalidAmount && <p className="mt-2 text-[13px] text-danger">{balanceNum != null && amountNum > balanceNum ? `That's more than your ${sym} balance.` : "Enter an amount above zero."}</p>}
+            {feeNotCovered && perPaymentFee && <p className="mt-2 text-[13px] text-danger">{`Your balance covers ${amount} ${sym} but not PayAI's ${perPaymentFee.feeText} ${sym} fee on top.`}</p>}
+          </>}
+
+          {step === 4 && <>
+            <StepHead title="When should it pay?" detail={`Times use your timezone, ${timezone}.`} />
+            <p className={LABEL}>How often</p>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2">
+              {(["once", "daily", "weekly", "monthly", "custom"] as Cadence[]).map((c) => <button key={c} type="button" aria-pressed={cadence === c} onClick={() => setCadence(c)} className={choice(cadence === c, "px-3.5")}>{CADENCE_LABEL[c]}</button>)}
+            </div>
+            {cadence === "custom" && (
+              <div className="mt-2.5 flex items-center gap-2 text-foreground/80">
+                <span>Every</span>
+                <input aria-label="Interval" inputMode="numeric" value={intervalCount} onChange={(e) => setIntervalCount(e.target.value.replace(/[^0-9]/g, ""))} className={`${FIELD} w-[72px]`} />
+                <select aria-label="Interval unit" value={intervalUnit} onChange={(e) => setIntervalUnit(e.target.value as IntervalUnit)} className={`${FIELD} w-auto`}>
+                  <option value="days">days</option><option value="weeks">weeks</option><option value="months">months</option>
+                </select>
+              </div>
+            )}
+            <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
+              <div><label htmlFor="auto-date" className={LABEL}>First payment</label><input id="auto-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FIELD} /></div>
+              <div><label htmlFor="auto-time" className={LABEL}>Time</label><input id="auto-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className={FIELD} /></div>
+            </div>
+            {cadence !== "once" && <>
+              <p className={`${LABEL} mt-4`}>When should it stop?</p>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+                {([["never", "No end date"], ["after_count", "After a number"], ["until_date", "On a date"]] as [EndMode, string][]).map(([m, label]) =>
+                  <button key={m} type="button" aria-pressed={endMode === m} onClick={() => setEndMode(m)} className={choice(endMode === m, "px-3.5")}>{label}</button>)}
+              </div>
+              {endMode === "after_count" && <div className="mt-2.5 flex items-center gap-2 text-foreground/80"><span>Stop after</span><input aria-label="Number of payments" inputMode="numeric" value={endCount} onChange={(e) => setEndCount(e.target.value.replace(/[^0-9]/g, ""))} className={`${FIELD} w-[72px]`} /><span>payments</span></div>}
+              {endMode === "until_date" && <div className="mt-2.5 max-w-[220px]"><label htmlFor="auto-end" className={LABEL}>Last payment on or before</label><input id="auto-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={FIELD} /></div>}
+            </>}
+            <p className="mt-4 rounded-lg bg-primary/10 px-3 py-2.5 text-foreground">First payment <strong className="font-semibold text-primary-ink">{firstRunText}</strong></p>
+            {Number.isFinite(startAt) && !startOk && <p className="mt-2 text-[13px] text-danger">Pick a time that hasn&apos;t passed yet.</p>}
+            {!endValid && <p className="mt-2 text-[13px] text-danger">The last payment date has to be on or after the first.</p>}
+          </>}
+
+          {step === 5 && <>
+            <StepHead title="What's it for?" detail="This labels your receipts, history and analytics." />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2">
+              {PURPOSES.map((p) => <button key={p} type="button" aria-pressed={purpose === p} onClick={() => { setPurpose(p); if (!name.trim() && p !== "Other") setName(p); }} className={choice(purpose === p, "px-3.5")}>{p}</button>)}
+            </div>
+            {purpose === "Other" && <input aria-label="What it's for" value={customPurpose} onChange={(e) => setCustomPurpose(e.target.value)} placeholder="What it's for" className={`${FIELD} mt-3`} />}
+            <label htmlFor="auto-name" className={`${LABEL} mt-4`}>Name</label>
+            <input id="auto-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Monthly rent" maxLength={60} className={FIELD} />
+          </>}
+
+          {step === 6 && !signing && !done && <>
+            <StepHead title="How should it be funded?" detail="Pick one, check the details, then sign once to start it." />
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+              <button type="button" aria-pressed={fundingMode === "wallet"} disabled={!walletAvailableForToken} onClick={() => setFundingMode("wallet")} className={choice(fundingMode === "wallet", "flex flex-col items-start gap-1.5 p-3.5 disabled:cursor-not-allowed disabled:opacity-45")}>
+                <span className="flex items-center gap-2 font-semibold">From my wallet <span className="rounded-full bg-input px-2 py-0.5 text-[11px] font-medium text-foreground/80">Recommended</span></span>
+                <span className="text-[13px] font-normal text-foreground/80">Money stays in your wallet until each payment is due. PayAI never holds it.</span>
+                <span className="text-xs font-normal text-muted-foreground">{isNativeToken && !walletAvailableForToken ? "Not available for MON yet." : "Each payment needs enough balance on the day."}</span>
+              </button>
+              <button type="button" aria-pressed={fundingMode === "reserved"} disabled={!reservedAvailable} onClick={() => setFundingMode("reserved")} className={choice(fundingMode === "reserved", "flex flex-col items-start gap-1.5 p-3.5 disabled:cursor-not-allowed disabled:opacity-45")}>
+                <span className="font-semibold">Set it aside now</span>
+                <span className="text-[13px] font-normal text-foreground/80">Money moves into a reserve for this automation, so a payment never misses for lack of balance.</span>
+                <span className="text-xs font-normal text-muted-foreground">You get what&apos;s left back when you cancel.</span>
+              </button>
+            </div>
+            <p className="mt-4 rounded-lg bg-primary/10 px-3.5 py-3 text-foreground">{totalLine}</p>
+            <dl className="mt-3 text-sm">
+              <Row k="Recipient gets each time" v={summary?.perPayment ?? money(amountNum || 0, sym)} />
+              <Row k="PayAI fee per payment (added on top)" v={summary ? (perPaymentFee && perPaymentFee.fee === 0n ? "Free" : summary.feePerPayment) : "Not read yet"} accent />
+              <Row k="Network fee" v={`About ${estimateGas} a run`} />
+              <Row k="Network" v="Monad" />
+            </dl>
+          </>}
+
+          {signing && (
+            <div className="flex items-start gap-3.5">
+              <span className="shrink-0 animate-pulse text-primary-ink motion-reduce:animate-none"><FingerprintPattern size={18} aria-hidden /></span>
+              <div>
+                <h2 className="text-base font-semibold text-foreground">{savingStep ?? "Confirm in your wallet"}</h2>
+                <p className="mt-1 text-foreground/80">Your wallet is asking you to confirm. Nothing starts until you do.</p>
+              </div>
+            </div>
+          )}
+
+          {done && (
+            <div>
+              <p className="flex items-center gap-2 text-[13px] text-foreground/80"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-success" /> Running</p>
+              <h2 className="mt-2 text-base font-semibold text-foreground">{done.name} is set up</h2>
+              <p className="mt-1.5 text-foreground/80">The first payment of <span className="font-semibold text-primary-ink">{done.amount}</span> goes to {done.to} on {whenText(done.firstRun)}. You can pause or cancel it any time.</p>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <button type="button" onClick={() => { setDone(null); setRecipientInput(""); setResolved(null); setAmount(""); setStep(1); setMaxStep(1); setTemplateName(null); setTemplateMeta(null); setName(""); setPurpose(""); }} className={SECONDARY_BTN}>Set up another</button>
+                <button type="button" onClick={onClose} className={PRIMARY_BTN}>See my automations</button>
+              </div>
+            </div>
+          )}
+
+          {showNav && step > 1 && (
+            <div className="mt-6 flex justify-between gap-2.5 border-t border-border pt-4">
+              <button type="button" onClick={() => setStep((s) => Math.max(1, s - 1))} className={SECONDARY_BTN}><ChevronLeft size={16} aria-hidden /> Back</button>
+              {step < 6
+                ? <button type="button" onClick={() => go(step + 1)} disabled={!canNext} className={PRIMARY_BTN}>Continue <ChevronRight size={16} aria-hidden /></button>
+                : <button type="button" onClick={create} disabled={!canNext || saving || !summary} className={PRIMARY_BTN}><FingerprintPattern size={18} aria-hidden /> Sign and start</button>}
+            </div>
+          )}
+        </section>
+
+        <aside aria-labelledby="auto-summary" className="min-w-0 flex-[2_1_260px] rounded-[10px] frame bg-panel p-5">
+          <h2 id="auto-summary" className="text-base font-semibold text-foreground">This automation</h2>
+          <dl className="mt-2 text-sm">
+            {summaryRows.map((r) => <Row key={r.k} k={r.k} v={r.v ?? "Not set"} accent={!!r.v && r.accent} muted={!r.v} />)}
+          </dl>
+        </aside>
+      </div>
+    </div>
+  );
+
+  if (!open) return null;
+  if (inline) return body;
   // No AnimatePresence — see the note in components/dashboard/TemplatePicker.tsx.
   return (
-    <>
-      {open && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: "easeOut" }} className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-sm" onClick={onClose}>
-        <motion.div role="dialog" aria-modal="true" aria-label="Create Payment Automation" initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.2, ease: "easeOut" }} className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl frame bg-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between border-b border-border px-6 py-4"><div><p className="text-sm font-semibold tracking-tight text-foreground">Create Payment Automation</p><p className="mt-0.5 text-xs text-muted-foreground">Step {step} of 6</p></div><button onClick={onClose} aria-label="Close automation creator" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-input hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X size={16} /></button></div>
-          <div className="grid gap-6 p-6 lg:grid-cols-[190px_1fr]">
-            <div className="space-y-1">{["Recipient", "Payment", "Automation", "Execution Time", "Purpose", "Review"].map((label, i) => <button key={label} onClick={() => setStep(i + 1)} className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors ${step === i + 1 ? "bg-primary/12 font-medium text-primary-ink" : i + 1 < step ? "text-foreground hover:bg-input/50" : "text-muted-foreground hover:bg-input/40"}`}>{i + 1 < step ? <CheckCircle2 size={15} className="shrink-0 text-primary-ink" /> : <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] ${step === i + 1 ? "border-primary text-primary-ink" : "border-current"}`}>{i + 1}</span>} {label}</button>)}</div>
-            <div className="min-h-[420px]">
-              {step === 1 && <Step title="Recipient" detail="Enter a wallet address or .nads domain. PayAI verifies it before you continue."><Input value={recipientInput} onChange={(e) => setRecipientInput(e.target.value)} placeholder=".nad domain or 0x wallet address" className="w-full" />{resolved && <Verified label={resolved.domain ?? "Wallet address"} value={resolved.recipient} />}{recipientError && <p className="mt-2 text-sm text-danger">{recipientError}</p>}</Step>}
-              {step === 2 && <Step title="Payment" detail="Choose a token and amount. Balance and gas are shown before review."><div className="max-w-xs"><TokenSelector value={tokenInfo} onChange={setTokenInfo} walletAddress={wallet.address} /></div><div className="mt-4">
-                  <Input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" inputMode="decimal" className="w-full" />
-                  {/* Live dollar value under the field. Computed locally from a
-                      cached unit price, so it updates as fast as you type —
-                      no request per keystroke. Hidden entirely when the token
-                      has no priceable pool, rather than showing "$0.00". */}
-                  <p className="mt-1.5 min-h-[1.15rem] text-xs tabular-nums text-muted-foreground">
-                    {amountUsd ? `≈ ${amountUsd}` : ""}
-                  </p>
-                </div><div className="mt-1 grid gap-2 sm:grid-cols-2"><Info label="Wallet Balance" value={balanceLoading ? "Loading..." : balance ? `${money(Number(balance), tokenInfo?.symbol ?? "")}${balanceUsd ? ` · ≈ ${balanceUsd}` : ""}` : "-"} /><Info label="Estimated Gas" value={estimateGas} /></div>{invalidAmount && amount && <p className="mt-2 text-sm text-danger">Enter a valid amount within your wallet balance.</p>}{feeNotCovered && perPaymentFee && <p className="mt-2 text-sm text-danger">{`Your balance covers ${amount} ${tokenInfo?.symbol ?? ""} but not PayAI's ${perPaymentFee.feeText} ${tokenInfo?.symbol ?? ""} fee on top.`}</p>}</Step>}
-              {step === 3 && <Step title="Automation" detail="Choose the cadence. Custom stays simple in v1: every X days, weeks, or months."><div className="grid gap-2 sm:grid-cols-3">{(["once", "daily", "weekly", "monthly", "custom"] as Cadence[]).map((c) => <button key={c} onClick={() => setCadence(c)} className={choiceClass(cadence === c, "px-3 py-3 text-left capitalize")}>{c === "once" ? "One Time" : c}</button>)}</div>{cadence === "custom" && <div className="mt-4 flex items-center gap-2"><span className="text-sm text-muted-foreground">Every</span><Input value={intervalCount} onChange={(e) => setIntervalCount(e.target.value.replace(/[^0-9]/g, ""))} className="w-20" /><select value={intervalUnit} onChange={(e) => setIntervalUnit(e.target.value as IntervalUnit)} className="rounded-md border border-border bg-input px-3 py-2 text-base text-foreground sm:text-sm"><option value="days">days</option><option value="weeks">weeks</option><option value="months">months</option></select></div>}</Step>}
-              {step === 4 && <Step title="Execution Time" detail="Set the first execution date and time, then choose when it ends.">
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div><label className="mb-1.5 block text-xs font-medium text-muted-foreground">First execution date</label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-                  <div><label className="mb-1.5 block text-xs font-medium text-muted-foreground">Time</label><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
-                  <div><label className="mb-1.5 block text-xs font-medium text-muted-foreground">Timezone</label><Input value={timezone} onChange={(e) => setTimezone(e.target.value)} /></div>
-                </div>
-                <div className="mt-3 rounded-lg border border-border bg-gradient-to-b from-primary/[0.05] to-transparent p-3 text-sm"><span className="text-muted-foreground">First run: </span><span className="font-medium text-primary-ink">{new Date(startAt).toLocaleString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span></div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  PayAI checks for due automations roughly every minute, so this fires close to the time you picked — not necessarily to the exact second. Need it sooner? &quot;Execute Now&quot; on the automation runs it immediately, any time.
-                </p>
-                {cadence !== "once" && <div className="mt-4">
-                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">When should it end?</label>
-                  <div className="flex flex-wrap gap-2">
-                    {([["never", "No end date"], ["after_count", "After N payments"], ["until_date", "On a date"]] as [EndMode, string][]).map(([m, label]) =>
-                      <button key={m} onClick={() => setEndMode(m)} className={choiceClass(endMode === m, "px-3 py-2")}>{label}</button>)}
-                  </div>
-                  {endMode === "after_count" && <div className="mt-3 flex items-center gap-2"><span className="text-sm text-muted-foreground">Stop after</span><Input value={endCount} onChange={(e) => setEndCount(e.target.value.replace(/[^0-9]/g, ""))} className="w-24" /><span className="text-sm text-muted-foreground">payments</span></div>}
-                  {endMode === "until_date" && <div className="mt-3"><label className="mb-1.5 block text-xs font-medium text-muted-foreground">Runs until (inclusive)</label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></div>}
-                </div>}
-                <div className="mt-4 rounded-lg border border-primary/25 bg-primary/5 p-4 text-sm">
-                  {summary
-                    ? <p className={occurrences != null ? "text-foreground" : "text-muted-foreground"}>{summary.line}</p>
-                    : <p className="text-muted-foreground">PayAI&apos;s fee rate couldn&apos;t be read yet, so the total isn&apos;t shown. Nothing is approved or reserved until it is.</p>}
-                </div>
-              </Step>}
-              {step === 5 && <Step title="Purpose" detail="Purpose powers history, analytics, receipts, and future AI insights."><div className="grid gap-2 sm:grid-cols-3">{PURPOSES.map((p) => <button key={p} onClick={() => setPurpose(p)} className={choiceClass(purpose === p, "px-3 py-2")}>{p}</button>)}</div>{purpose === "Other" && <Input value={customPurpose} onChange={(e) => setCustomPurpose(e.target.value)} placeholder="Custom purpose" className="mt-4 w-full" />}</Step>}
-              {step === 6 && <Step title="Review" detail="Choose how this automation is funded, verify the details, then sign once to activate.">
-                <div className="mb-5">
-                  <p className="mb-2 text-sm font-medium text-foreground">How should this automation be funded?</p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <ModeCard
-                      selected={fundingMode === "wallet"} disabled={!walletAvailableForToken}
-                      onSelect={() => setFundingMode("wallet")} badge="Recommended" title="Wallet Automation"
-                      description="Funds stay in your wallet until each payment runs. PayAI never holds your money."
-                      pros={["Funds stay in your wallet", "Non-custodial", "More flexible"]}
-                      note={isNativeToken && !walletAvailableForToken ? "Not available for MON yet — use Reserved Funds for MON." : "Payment depends on your available balance at run time."}
-                    />
-                    <ModeCard
-                      selected={fundingMode === "reserved"} disabled={!reservedAvailable}
-                      onSelect={() => setFundingMode("reserved")} badge="Funds set aside" title="Reserved Funds"
-                      description="Set aside funds now, dedicated to this automation, so scheduled payments always go through."
-                      pros={["Higher reliability", "Funds already reserved", "Best for important payments"]}
-                      note="Reserved funds stay dedicated until spent or released back to you."
-                    />
-                  </div>
-                  <details className="mt-3 text-sm text-muted-foreground"><summary className="cursor-pointer text-primary-ink">Learn more about the two options</summary>
-                    <p className="mt-2"><strong className="text-foreground">Wallet Automation</strong> keeps your money in your own wallet and only moves it at the moment each payment is due — you stay fully in control. <strong className="text-foreground">Reserved Funds</strong> moves the money into a dedicated reserve up front, so the payment can never miss for lack of balance. You can get reserved money back anytime you cancel.</p>
-                  </details>
-                </div>
-                <ReviewGrid rows={[
-                  { label: "Funding Method", value: fundingMode === "wallet" ? "Wallet Automation" : "Reserved Funds", accent: true },
-                  { label: fundingMode === "wallet" ? "You authorize up to" : "You reserve", value: summary?.total ?? (fundingMode === "wallet" && summary ? `~${money(budgetAmount, tokenInfo?.symbol ?? "")} (about a year)` : "—"), accent: true },
-                  { label: "Recipient", value: recipientInput, accent: true },
-                  { label: "Resolved Address", value: resolved?.recipient ?? "-", mono: true },
-                  { label: "Asset", value: tokenInfo?.symbol ?? "-", accent: true },
-                  { label: "Recipient receives per payment", value: summary?.perPayment ?? money(amountNum || 0, tokenInfo?.symbol ?? ""), accent: true },
-                  { label: "PayAI fee per payment (added on top)", value: summary?.feePerPayment ?? "—", accent: true },
-                  { label: "Each payment uses", value: summary?.perRunTotal ?? "—", accent: true },
-                  { label: "Total payments", value: occurrences != null ? `${occurrences}` : "Ongoing", accent: true },
-                  { label: fundingMode === "reserved" ? "Total reserved now" : "Total authorized", value: summary?.total ?? (fundingMode === "wallet" ? "Up to ~1 year" : "—"), accent: true },
-                  { label: "Automation Type", value: cadence === "custom" ? `Every ${intervalCount} ${intervalUnit}` : cadenceLabel({ cadence }), accent: true },
-                  { label: "Ends", value: cadence === "once" ? "Single payment" : endMode === "never" ? "No end date" : endMode === "after_count" ? `After ${Math.max(1, Math.floor(Number(endCount) || 1))} payments` : `On ${new Date(endUntilMs).toLocaleDateString()}`, accent: true },
-                  { label: "Execution Time", value: new Date(startAt).toLocaleString() },
-                  { label: "Purpose", value: finalPurpose || "-", accent: true },
-                  { label: "Estimated Gas", value: estimateGas },
-                  { label: "Network", value: "Monad Mainnet" },
-                  { label: "Wallet", value: short(wallet.address), mono: true },
-                ]} />
-                {savingStep && <p className="mt-4 flex items-center gap-2 text-sm text-primary-ink"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" /> {savingStep}…</p>}
-              </Step>}
-            </div>
-          </div>
-          <div className="flex items-center justify-between border-t border-border px-5 py-4"><Button variant="secondary" onClick={() => setStep((s) => Math.max(1, s - 1))} disabled={step === 1}>Back</Button>{step < 6 ? <Button onClick={() => setStep((s) => Math.min(6, s + 1))} disabled={!canNext}>Continue <ArrowRight size={14} /></Button> : <Button onClick={create} disabled={!canNext || saving}>{saving ? "Confirming..." : "Sign & Create Automation"}</Button>}</div>
-        </motion.div>
-      </motion.div>}
-    </>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: "easeOut" }} className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-sm" onClick={onClose}>
+      <motion.div role="dialog" aria-modal="true" aria-label="New automation" initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.2, ease: "easeOut" }} className="max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-xl frame bg-background p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
+        {body}
+      </motion.div>
+    </motion.div>
   );
 }
 
-/** Shared premium style for selectable chips (asset, cadence, end-mode,
- *  purpose) — consistent selected/hover states across the whole flow. */
-function choiceClass(selected: boolean, extra = "") {
-  return `rounded-lg border text-sm font-medium transition-all duration-150 ${
-    selected
-      ? "border-primary/60 bg-primary/10 text-primary-ink shadow-sm shadow-primary/10"
-      : "border-border text-foreground hover:border-primary/40 hover:bg-input/50"
+const STEPS = ["Template", "Recipient", "Amount", "Schedule", "Purpose", "Fund and sign"];
+const CADENCE_LABEL: Record<Cadence, string> = { once: "One time", daily: "Daily", weekly: "Weekly", monthly: "Monthly", custom: "Custom" };
+/** Step 1 lists only the single-recipient templates that can run today. */
+const LAUNCHABLE = TEMPLATES.filter((t) => t.category === "personal" && canLaunchWorkflow(t));
+/** Everything else in the catalogue is named, not offered. */
+const COMING_SOON = TEMPLATES.filter((t) => !canLaunchWorkflow(t)).map((t) => sentenceCase(t.name));
+
+const LABEL = "mb-1.5 block text-[13px] font-medium text-foreground/80";
+const FIELD = "h-11 w-full rounded-[10px] border-[1.5px] border-border bg-panel px-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:border-primary sm:text-sm";
+const PRIMARY_BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-edge bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
+const SECONDARY_BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-edge bg-panel px-4 text-sm font-medium text-foreground shadow-[2px_2px_0_0_hsl(var(--edge))] transition-[background-color,transform,box-shadow] duration-150 hover:bg-input active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** A selectable chip or card: purple outline and tint when chosen. */
+function choice(selected: boolean, extra = "") {
+  return `min-h-11 rounded-[10px] border-[1.5px] text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+    selected ? "border-primary bg-primary/10 text-primary-ink" : "border-border bg-panel text-foreground hover:border-primary/40"
   } ${extra}`;
 }
 
-function ModeCard({ selected, disabled, onSelect, badge, title, description, pros, note }: {
-  selected: boolean; disabled?: boolean; onSelect: () => void; badge: string; title: string; description: string; pros: string[]; note: string;
-}) {
+function seg(selected: boolean) {
+  return `min-h-10 min-w-16 rounded-lg px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
+    selected ? "bg-primary text-primary-foreground" : "text-foreground/80 hover:text-foreground"
+  }`;
+}
+
+function sentenceCase(s: string) {
+  return s.charAt(0) + s.slice(1).toLowerCase();
+}
+
+function whenText(ms: number) {
+  return new Date(ms).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function StepHead({ title, detail }: { title: string; detail: string }) {
+  return <><h2 className="text-base font-semibold text-foreground">{title}</h2><p className="mb-4 mt-1 text-muted-foreground">{detail}</p></>;
+}
+
+function Row({ k, v, accent, muted }: { k: string; v: string; accent?: boolean; muted?: boolean }) {
   return (
-    <button type="button" onClick={onSelect} disabled={disabled}
-      className={`group relative flex flex-col rounded-xl border p-5 text-left transition-all duration-200 ${
-        disabled ? "cursor-not-allowed border-border opacity-45"
-        : selected ? "border-primary/60 bg-primary/[0.06] shadow-lg shadow-primary/10"
-        : "border-border hover:border-primary/40 hover:bg-input/40"}`}>
-      <span aria-hidden className={`absolute right-4 top-4 h-3.5 w-3.5 rounded-full border-2 transition-colors ${selected ? "border-primary bg-primary" : "border-muted-foreground/40 group-hover:border-primary/50"}`} />
-      <span className="pr-6 text-base font-semibold tracking-tight text-foreground">{title}</span>
-      <span className="mt-2"><Badge tone={badge === "Recommended" ? "primary" : "success"}>{badge}</Badge></span>
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{description}</p>
-      <ul className="mt-4 space-y-1.5">{pros.map((p) => <li key={p} className="flex items-center gap-2 text-xs text-foreground"><CheckCircle2 size={13} className="shrink-0 text-primary-ink" /> {p}</li>)}</ul>
-      <p className="mt-4 text-[11px] leading-snug text-muted-foreground">{note}</p>
-    </button>
+    <div className="flex items-start justify-between gap-4 border-t border-border py-2.5">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className={`text-right ${muted ? "text-muted-foreground" : accent ? "font-medium text-primary-ink" : "text-foreground"}`}>{v}</dd>
+    </div>
   );
-}
-
-function Step({ title, detail, children }: { title: string; detail: string; children: React.ReactNode }) {
-  return <div><h2 className="text-xl font-semibold text-foreground">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{detail}</p><div className="mt-5">{children}</div></div>;
-}
-
-function Verified({ label, value }: { label: string; value: string }) {
-  return <div className="mt-3 rounded-lg border border-success/25 bg-success/10 p-3"><div className="flex items-center gap-2 text-sm font-medium text-success"><CheckCircle2 size={15} /> Recipient verified</div><p className="mt-1 text-xs text-muted-foreground">{label}</p><p className="mt-0.5 break-all font-mono text-xs text-foreground">{value}</p></div>;
 }

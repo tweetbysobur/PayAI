@@ -182,7 +182,9 @@ function AuthFlow() {
             <span className="font-display text-lg font-semibold tracking-[-0.01em] text-foreground">PayAI</span>
           </Link>
 
-          <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-12">
+          {/* Near the top on phones and tall screens, centred beside the art on wide ones. */}
+          <div className="flex flex-1 items-start justify-center pb-12 pt-[clamp(2rem,7vh,6rem)] lg:items-center lg:py-12">
+          <div className="w-full max-w-[380px]">
           <AnimatePresence mode="wait">
             {/* ── The single onboarding card ─────────────────────────────── */}
             {step === "start" && (
@@ -447,6 +449,7 @@ function AuthFlow() {
             )}
           </AnimatePresence>
           </div>
+          </div>
 
           <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><ShieldCheck size={12} aria-hidden /> PayAI never asks for your seed phrase or private key.</span>
@@ -472,10 +475,10 @@ function ExampleReview() {
     return () => clearTimeout(t);
   }, []);
   const rows: [string, ReactNode][] = [
-    ["To", <>design-team.nad<br /><span className="font-mono text-xs text-[#6B6B76]">0x3b9c…a41e</span></>],
+    ["To", <span key="to">design-team.nad<br /><span className="font-mono text-xs text-[#6B6B76]">0x3b9c…a41e</span></span>],
     ["Repeats", "Monthly, first on Jan 1"],
     ["Network", "Monad"],
-    ["Recipient check", <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#16A34A]" />No known risks</span>],
+    ["Recipient check", <span key="check" className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#16A34A]" />No known risks</span>],
   ];
   return (
     <aside className="relative hidden min-w-0 flex-[1.05_1_480px] flex-col items-center justify-center gap-12 overflow-hidden rounded-2xl bg-offset p-12 text-white lg:flex">

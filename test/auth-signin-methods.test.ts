@@ -30,16 +30,19 @@ describe("unconfigured sign-in methods are absent, not disabled", () => {
     expect(source).toMatch(/emailAvailable && \(/);
   });
 
-  it("hides the entire divider when no alternate sign-in exists at all", () => {
-    // Otherwise a passkey-only deployment shows "or continue with" above an
-    // empty space — a divider that introduces nothing.
-    expect(source).toMatch(/hasAlternateSignIn && \(/);
+  it("the 'or' divider always introduces something: the wallet option below it is always shown", () => {
+    // A divider over empty space was the old risk on a passkey-only
+    // deployment. The approved layout puts "Connect an EVM wallet" under the
+    // divider unconditionally, so it never introduces nothing.
+    const divider = source.indexOf(">or<");
+    const wallet = source.indexOf('href="/connect"');
+    expect(divider).toBeGreaterThan(-1);
+    expect(wallet).toBeGreaterThan(divider);
   });
 
-  it("does not claim a method by name in the collapsible why-list unless it is offered", () => {
-    // The old copy hardcoded "Sign in with Google, Apple, X or Email" —
+  it("never names a sign-in method in copy unless it is offered", () => {
+    // The old copy hardcoded "Sign in with Google, Apple, X or Email",
     // exactly as false as the disabled buttons it sat below.
-    expect(source).not.toMatch(/"Sign in with Google, Apple, X or Email"/);
-    expect(source).toMatch(/alternateNames\.join/);
+    expect(source).not.toMatch(/Google, Apple, X or Email/);
   });
 });

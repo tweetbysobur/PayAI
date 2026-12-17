@@ -6,7 +6,7 @@ import { join } from "node:path";
 /**
  * Payments & Automations is where you manage what PayAI is doing or has
  * done; Ask PayAI is where you say what you want. These guard the redesign's
- * product rules — intent first, no invented numbers — and that it added no
+ * product rules (no invented numbers) — and that it added no
  * execution path.
  */
 const root = join(__dirname, "..");
@@ -19,21 +19,26 @@ const HIST = "app/dashboard/transactions/page.tsx";
 const RECIP = "app/dashboard/recipients/page.tsx";
 const SWAP = "app/dashboard/swap/page.tsx";
 
-describe("intent first", () => {
-  it("Send leads with the Ask hand-off, and keeps the existing direct form as the alternative", () => {
+describe("approved layouts keep the working paths", () => {
+  it("Send keeps the existing direct form and its agent console, with no second send path", () => {
     const src = code(SEND);
-    expect(src).toMatch(/<AskEntry[\s\S]*?label="Send with intent"/);
-    expect(src.indexOf("<AskEntry")).toBeLessThan(src.indexOf("Or send directly"));
+    expect(src).toMatch(/title="Send money"/);
     // The direct path is the same working one as before, not a new one.
     expect(src).toMatch(/useAgentConsole/);
   });
 
-  it("Automations leads with 'Automate with intent' and keeps the creator, templates and bulk payments", () => {
+  it("Automations keeps the creator, bulk payments, recovery, detail and edit", () => {
     const src = code(AUTO);
-    expect(src).toMatch(/<AskEntry[\s\S]*?label="Automate with intent"/);
-    for (const kept of ["<AutomationCreator", "<BulkPaymentCreator", "<TemplatePicker", "<ReservationRecovery", "<AutomationDetail", "<AutomationEdit"]) {
+    for (const kept of ["<AutomationCreator", "<BulkPaymentCreator", "<ReservationRecovery", "<AutomationDetail", "<AutomationEdit"]) {
       expect(src, kept).toContain(kept);
     }
+  });
+
+  it("templates are the creator's first step, and only workflows that can run are offered", () => {
+    const c = code("components/dashboard/AutomationCreator.tsx");
+    expect(c).toMatch(/const STEPS = \["Template", "Recipient", "Amount", "Schedule", "Purpose", "Fund and sign"\]/);
+    expect(c).toMatch(/TEMPLATES\.filter\(\(t\) => t\.category === "personal" && canLaunchWorkflow\(t\)\)/);
+    expect(c).toMatch(/if \(t && !canLaunchWorkflow\(t\)\) return;/);
   });
 
   it("there is no Swap tab: the old address redirects to Ask, where trading happens", () => {

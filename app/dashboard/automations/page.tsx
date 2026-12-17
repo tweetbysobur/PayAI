@@ -24,8 +24,7 @@ import { useModalA11y } from "@/lib/hooks/useModalA11y";
 import { AUTOMATION_VAULT_ABI } from "@/lib/monad/abi";
 import { MONAD_EXPLORER } from "@/lib/monad/public";
 import { ReservationRecovery } from "@/components/dashboard/ReservationRecovery";
-import { TemplatePicker } from "@/components/dashboard/TemplatePicker";
-import { findTemplate, canLaunchWorkflow, type AutomationTemplate, type TemplateCategory } from "@/lib/automation/templates";
+import { findTemplate, type TemplateCategory } from "@/lib/automation/templates";
 import { AutomationCreator } from "@/components/dashboard/AutomationCreator";
 import { bulkStats, displayStatus } from "@/components/dashboard/AutomationCard";
 // Automation types, helpers, and the creation wizard were extracted verbatim
@@ -94,7 +93,6 @@ export default function AutomationsPage() {
   const { toast } = useToast();
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [creatorOpen, setCreatorOpen] = useState(false);
   const [duplicateSeed, setDuplicateSeed] = useState<AutomationSeed | null>(null);
@@ -233,50 +231,6 @@ export default function AutomationsPage() {
 
   const refundReservation = (a: Automation) => refundReservationById(a.id);
 
-  /** Template → wizard seed. Only sets fields the template actually
-   *  specifies; recipient/amount/exact time are always left for the user to
-   *  fill in, even from a template — templates set smart defaults, not
-   *  locked-in values. */
-  function handleTemplateSelect(template: AutomationTemplate | null) {
-    // Defense in depth: the picker already disables and guards Coming Soon
-    // workflows, but the wizard must refuse one regardless of how it was
-    // reached — an unimplemented workflow can never begin creating a
-    // real, money-moving automation.
-    if (template && !canLaunchWorkflow(template)) return;
-    setPickerOpen(false);
-    if (!template) {
-      setDuplicateSeed(null);
-    } else {
-      setDuplicateSeed({
-        token: template.defaults.token,
-        cadence: template.defaults.cadence,
-        intervalCount: template.defaults.intervalCount,
-        intervalUnit: template.defaults.intervalUnit,
-        purpose: template.defaults.purpose,
-        fundingMode: template.defaults.fundingMode,
-        endMode: template.defaults.endMode,
-        templateId: template.id,
-        templateCategory: template.category,
-      });
-    }
-    setCreatorOpen(true);
-  }
-
-  /** A Bulk Payment template hands off to the Bulk Payment wizard instead
-   *  of the single-recipient one — same pre-fill contract, different
-   *  existing wizard. */
-  function handleBulkTemplateSelect(template: AutomationTemplate) {
-    if (!canLaunchWorkflow(template)) return; // same guard as the single-recipient path
-    setPickerOpen(false);
-    setBulkSeed({
-      purpose: template.defaults.purpose,
-      distributionMethod: template.defaults.distributionMethod,
-      templateId: template.id,
-      templateCategory: template.category,
-    });
-    setBulkOpen(true);
-  }
-
   // Every distinct token actually seen across this wallet's automations —
   // never a hardcoded MON/USDC pair, since any Monad token can be used now.
   const availableTokens = useMemo(() => Array.from(new Set(automations.map((a) => a.token))).sort(), [automations]);
@@ -304,6 +258,12 @@ export default function AutomationsPage() {
       return true;
     });
   }, [automations, categoryFilter, statusFilter, tokenFilter, modeFilter, dateFilter, searchQuery]);
+
+  /** New automation: the wizard opens on its template step, in place of the list. */
+  function openNew() {
+    setDuplicateSeed(null);
+    setCreatorOpen(true);
+  }
 
   const load = useCallback(() => {
     const qs = wallet.address ? `?wallet=${wallet.address}` : "";
@@ -466,6 +426,22 @@ export default function AutomationsPage() {
           : a.status === "completed" || a.status === "cancelled");
   const selected = listed.find((a) => a.id === selectedId) ?? listed[0] ?? null;
 
+  // The wizard takes the page's place while it is open, as in the approved
+  // design. It keeps its own "Automations" back link.
+  if (creatorOpen) {
+    return (
+      <div className="mx-auto max-w-6xl">
+        <AutomationCreator
+          inline
+          open
+          seed={duplicateSeed}
+          onClose={() => { setCreatorOpen(false); setDuplicateSeed(null); }}
+          onCreated={() => load()}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
@@ -476,7 +452,7 @@ export default function AutomationsPage() {
             <Button variant="secondary" onClick={() => setBulkOpen(true)} className="inline-flex items-center gap-2 text-sm">
               <Users size={15} aria-hidden /> Bulk payment
             </Button>
-            <Button onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 text-sm">
+            <Button onClick={() => openNew()} className="inline-flex items-center gap-2 text-sm">
               <Plus size={15} aria-hidden /> New automation
             </Button>
           </>
@@ -527,7 +503,7 @@ export default function AutomationsPage() {
                 {automations.filter((a) => reserved[a.id]).map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border/70 bg-background/40 px-3.5 py-2.5">
                     <span className="min-w-0 flex-1 truncate text-xs text-foreground">
-                      {a.purpose ?? a.memo ?? "Automation"}
+                      {a.memo || a.purpose || "Automation"}
                       <span className="ml-2 text-muted-foreground">· {a.status}</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground">
@@ -566,7 +542,7 @@ export default function AutomationsPage() {
         <div className="rounded-xl frame bg-panel p-5"><SkeletonRows rows={4} /></div>
       ) : automations.length === 0 && runs.length === 0 ? (
         <div className="rounded-xl frame bg-panel">
-          <PEmptyState title="No automations yet" hint="Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time." action={{ label: "New automation", onClick: () => setPickerOpen(true) }} />
+          <PEmptyState title="No automations yet" hint="Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time." action={{ label: "New automation", onClick: () => openNew() }} />
         </div>
       ) : (
         <>
@@ -594,7 +570,7 @@ export default function AutomationsPage() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl frame bg-panel px-4 py-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink"><CalendarClock size={16} aria-hidden /></span>
               <p className="min-w-0 flex-1 basis-60 text-sm text-foreground">
-                Next payment: <strong className="font-semibold">{upcoming[0].purpose ?? upcoming[0].memo ?? "Automation"}</strong>,{" "}
+                Next payment: <strong className="font-semibold">{upcoming[0].memo || upcoming[0].purpose || "Automation"}</strong>,{" "}
                 <span className="figure font-semibold">{money(upcoming[0].amount, upcoming[0].token)}</span> to {upcoming[0].domain ?? short(upcoming[0].recipient)} on {whenLong(upcoming[0].nextRun)}.
               </p>
               <span className="shrink-0 rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground">
@@ -637,7 +613,7 @@ export default function AutomationsPage() {
                           className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto_7.5rem] ${on ? "bg-primary/10" : "hover:bg-input"}`}
                         >
                           <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium text-foreground">{a.purpose ?? a.memo ?? "Automation"}</span>
+                            <span className="block truncate text-sm font-medium text-foreground">{a.memo || a.purpose || "Automation"}</span>
                             <span className="block truncate text-xs text-muted-foreground">{a.recipients?.length ? `${a.recipients.length} recipients` : a.domain ?? short(a.recipient)} · {cadenceLabel(a)}</span>
                           </span>
                           <span className="text-right">
@@ -686,14 +662,7 @@ export default function AutomationsPage() {
         </>
       )}
 
-      <TemplatePicker open={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={handleTemplateSelect} onSelectBulk={handleBulkTemplateSelect} />
       <BulkPaymentCreator open={bulkOpen} seed={bulkSeed} onClose={() => { setBulkOpen(false); setBulkSeed(null); }} onCreated={() => { setBulkOpen(false); setBulkSeed(null); load(); }} />
-      <AutomationCreator
-        open={creatorOpen}
-        seed={duplicateSeed}
-        onClose={() => { setCreatorOpen(false); setDuplicateSeed(null); }}
-        onCreated={() => { setCreatorOpen(false); setDuplicateSeed(null); load(); }}
-      />
       <AutomationDetail automation={viewing} onClose={() => setViewing(null)} />
       <AutomationEdit
         automation={editing}
@@ -757,7 +726,7 @@ function AutomationPanel({ a, busy, onAction, onView, onEdit, onDuplicate }: {
     <section aria-label={a.purpose ?? "Automation"} className="min-w-0 rounded-xl frame bg-panel p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold text-foreground">{a.purpose ?? a.memo ?? "Automation"}</h2>
+          <h2 className="truncate text-lg font-semibold text-foreground">{a.memo || a.purpose || "Automation"}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{cadenceLabel(a)} · {a.fundingMode === "reserved" ? "Set aside" : "From wallet"}</p>
         </div>
         <StatusIndicator tone={TONE[st.tone]} label={cap(st.label)} className="shrink-0 text-xs" />
@@ -911,7 +880,7 @@ function ActivityFeed({ runs }: { runs: { automation: Automation; at: number; de
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-sm font-medium text-foreground">
-                  {r.automation.purpose ?? r.automation.memo ?? "Automation"} <span className="font-normal text-muted-foreground">· {money(r.automation.amount, r.automation.token)}</span>
+                  {r.automation.memo || r.automation.purpose || "Automation"} <span className="font-normal text-muted-foreground">· {money(r.automation.amount, r.automation.token)}</span>
                 </p>
                 <span className={`shrink-0 text-xs font-medium ${r.decision === "executed" ? "text-primary-ink" : r.decision === "error" || r.decision === "failed" ? "text-danger" : "text-muted-foreground"}`}>{label}</span>
               </div>
@@ -958,9 +927,9 @@ function AutomationDetail({ automation, onClose }: { automation: Automation | nu
   return (
     <>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: "easeOut" }} className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-sm" onClick={onClose}>
-        <motion.div role="dialog" aria-modal="true" aria-label={`Automation details: ${a.purpose ?? a.memo ?? "Automation"}`} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.2, ease: "easeOut" }} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <motion.div role="dialog" aria-modal="true" aria-label={`Automation details: ${a.memo || a.purpose || "Automation"}`} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.2, ease: "easeOut" }} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
-            <div><p className="text-sm font-semibold text-foreground">{a.purpose ?? a.memo ?? "Automation"}</p><p className="text-xs text-muted-foreground">{money(a.amount, a.token)} · {cadenceLabel(a)}</p></div>
+            <div><p className="text-sm font-semibold text-foreground">{a.memo || a.purpose || "Automation"}</p><p className="text-xs text-muted-foreground">{money(a.amount, a.token)} · {cadenceLabel(a)}</p></div>
             <div className="flex items-center gap-1.5">
               <a
                 href={`/dashboard/help?tab=support&automationId=${encodeURIComponent(a.id)}&category=${
