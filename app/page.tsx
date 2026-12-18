@@ -87,8 +87,8 @@ export default function LandingPage() {
 
       {/* Close */}
       <section className="border-t border-border">
-        {/* The line on one row, sized to fit the screen; the button below it. */}
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 px-5 py-16 sm:gap-8 sm:px-6 sm:py-24">
+        {/* The line on one row, sized to fit the screen; the button below it, both centred. */}
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-6 text-center px-5 py-16 sm:gap-8 sm:px-6 sm:py-24">
           <h2 className="whitespace-nowrap text-[clamp(0.8rem,4.2vw,3.25rem)] font-medium leading-tight tracking-[-0.03em] text-foreground">
             Make intent. Get your onchain execution done
           </h2>

@@ -47,7 +47,7 @@ describe("landing close", () => {
     const page = read("app/page.tsx");
     const close = page.slice(page.indexOf("{/* Close */}"), page.indexOf("<SiteFooter />"));
     expect(close).toMatch(/Make intent\. Get your onchain execution done/);
-    expect(close).toMatch(/flex max-w-7xl flex-col items-start/);
+    expect(close).toMatch(/flex max-w-7xl flex-col items-center gap-6 text-center/);
     expect(close).toMatch(/<h2 className="whitespace-nowrap text-\[clamp\(/);
     expect(close.indexOf("</h2>")).toBeLessThan(close.indexOf("Launch PayAI"));
   });
