@@ -512,7 +512,7 @@ function ExampleReview() {
         </div>
       </div>
 
-      <div className="relative max-w-[400px]">
+      <div className="relative max-w-[400px] text-center">
         <p className="font-display text-[28px] font-semibold leading-[34px] tracking-[-0.02em]">Write the payment. Sign it yourself.</p>
         <p className="mt-3 text-[15px] leading-[22px] text-white/85">
           PayAI turns what you type into a payment on Monad, checks who it goes to, and waits for your passkey before anything moves. It never holds your keys.
