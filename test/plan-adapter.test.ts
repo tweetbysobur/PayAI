@@ -523,7 +523,7 @@ describe("architecture guards — lib/plan-adapter", () => {
   });
   it("no execution, signing, network, resolution, LLM, clock, randomness or env primitives", () => {
     const forbidden = ["fetch(", "sendTransaction", "writeContract", "createWalletClient", "privateKeyToAccount", "getPublicClient(",
-      "MONAD_AGENT_PRIVATE_KEY", "resolveRecipientInput(", "resolveDomain(", "Anthropic", "Date.now", "Math.random", "randomUUID", "process.env",
+      "MONAD_AGENT_PRIVATE_KEY", "resolveRecipientInput(", "resolveDomain(", "Anthropic", "ai/model", "Date.now", "Math.random", "randomUUID", "process.env",
       "quoteAction", "readPlatformFeeTerms", "getCurrentActionVersion"];
     for (const [f, src] of sources) for (const word of forbidden) expect(src.includes(word), `${f} must not reference ${word}`).toBe(false);
   });

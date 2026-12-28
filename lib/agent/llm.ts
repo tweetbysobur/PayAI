@@ -1,13 +1,13 @@
 /**
  * Optional LLM refinement for intent parsing.
  *
- * Only loaded (via dynamic import) when ANTHROPIC_API_KEY is present. It takes
+ * Only loaded (via dynamic import) when a model key is configured. It takes
  * the deterministic parse as a strong prior and lets the model correct/normalize
  * fields it may have missed. Kept isolated so the core product has zero hard
  * dependency on an LLM — PayAI runs fully on the deterministic engine.
  */
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { modelClient, textModel, type ModelToolCall } from "../ai/model";
 import {
   SUPPORTED_NETWORKS,
   SUPPORTED_TOKENS,
@@ -28,12 +28,8 @@ export async function refineWithLLM(
   rawText: string,
   prior: ParsedIntent,
 ): Promise<ParsedIntent> {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
-  // Sonnet, not Opus: this is a normalization/correction pass over an
-  // already-parsed intent, not open-ended reasoning -- Opus's extra latency
-  // bought little here. Overridable via VERIPAYAI_MODEL if a deployment
-  // needs a different tier.
-  const model = process.env.VERIPAYAI_MODEL || "claude-sonnet-5";
+  const client = modelClient();
+  const model = textModel();
 
   const msg = await client.messages.create({
     model,
@@ -77,7 +73,7 @@ A best-effort parse is provided as a prior; correct it only where clearly wrong.
   });
 
   const tool = msg.content.find(
-    (b): b is Anthropic.ToolUseBlock => b.type === "tool_use",
+    (b): b is ModelToolCall => b.type === "tool_use",
   );
   if (!tool) return prior;
   const i = tool.input as Record<string, unknown>;

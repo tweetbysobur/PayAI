@@ -220,7 +220,7 @@ interface ProtocolActionSlots {
   params: Record<string, string>; // validated against the matched Action's inputSchema
 }
 ```
-Matching flow: the classifier is given a **summarized** action catalog (name + one-line description per registered action — not full schemas, to keep the Anthropic prompt small; see this session's own P1.5 latency work on why prompt size matters) and asked to pick, at most, one `(protocolId, actionId)` plus best-effort params, with the existing curated kinds (`send_payment`, `swap`, `trade`, etc.) always taking priority when ambiguous — mirroring how `token_lookup`/`trade` are already gated deterministically (an address regex) *before* ever reaching the LLM (`classify.ts`'s `detectTokenLookup()`), so a protocol action never accidentally swallows a payment or an existing trade intent.
+Matching flow: the classifier is given a **summarized** action catalog (name + one-line description per registered action — not full schemas, to keep the model prompt small; see this session's own P1.5 latency work on why prompt size matters) and asked to pick, at most, one `(protocolId, actionId)` plus best-effort params, with the existing curated kinds (`send_payment`, `swap`, `trade`, etc.) always taking priority when ambiguous — mirroring how `token_lookup`/`trade` are already gated deterministically (an address regex) *before* ever reaching the LLM (`classify.ts`'s `detectTokenLookup()`), so a protocol action never accidentally swallows a payment or an existing trade intent.
 
 ## 9. ExecutionRequest model
 
@@ -384,7 +384,7 @@ Explicitly NOT touched: any smart contract, `PAYAI_TRADE_EXECUTOR_V2_ENABLED`, f
 
 **`[OPEN QUESTIONS]`**
 1. Stage 1 (in-repo, reviewed) vs. Stage 2 (out-of-process, self-serve) is the biggest unresolved fork — this spec recommends starting at Stage 1 and treating Stage 2's security design as a separate, dedicated pass once real actions exist to design against.
-2. How many registered protocol actions before the classifier's summarized catalog makes the Anthropic prompt too large/slow? No number is known yet — needs measurement once ≥5–10 real actions exist.
+2. How many registered protocol actions before the classifier's summarized catalog makes the model prompt too large/slow? No number is known yet — needs measurement once ≥5–10 real actions exist.
 3. Fee/monetization model for protocol-action trades is undecided (does PayAI take a cut, like `PayAITradeExecutor`'s fee, or is this purely a routing service for Phase 1?).
 4. Registry review is described as a human step in Phase 1 — at what integration volume does that become a bottleneck, and what does the automated version of that gate look like?
 5. Multi-chain representation (`chainId` field) is specified but PayAI today is Monad-only end to end; nothing in this spec should be read as proposing multi-chain support — `chainId` exists purely so the type is future-proof, not because non-Monad execution is in scope.

@@ -5,12 +5,12 @@ import type { Understanding } from "@/lib/ask/intent/types";
 /**
  * The task spec's own exact test lists — verbatim, both directions. These
  * assert against routeRequest() directly (not understand()) so they never
- * touch the network or the Anthropic SDK: routeRequest()'s whole job is
- * deciding anthropic:true/false BEFORE any call happens, and that decision
+ * touch the network or the model SDK: routeRequest()'s whole job is
+ * deciding usesModel:true/false BEFORE any call happens, and that decision
  * is what's under test here.
  */
 
-describe("router — must NOT call Anthropic", () => {
+describe("router — must NOT call the model", () => {
   const cases: [string, string?][] = [
     ["Hello"],
     ["Good morning"],
@@ -24,20 +24,20 @@ describe("router — must NOT call Anthropic", () => {
   for (const [text] of cases) {
     it(`"${text}"`, async () => {
       const r = await routeRequest(text, null);
-      expect(r.anthropic).toBe(false);
+      expect(r.usesModel).toBe(false);
       expect(r.understanding).not.toBeNull();
     });
   }
 
-  it("also covers the rest of the DO-NOT-USE-ANTHROPIC examples: thanks, what is USDC, how PayAI works, today's date", async () => {
+  it("also covers the rest of the DO-NOT-USE-THE-MODEL examples: thanks, what is USDC, how PayAI works, today's date", async () => {
     for (const text of ["Thanks", "What is USDC?", "How does PayAI work?", "What's today's date?"]) {
       const r = await routeRequest(text, null);
-      expect(r.anthropic).toBe(false);
+      expect(r.usesModel).toBe(false);
     }
   });
 });
 
-describe("router — must call Anthropic", () => {
+describe("router — must call the model", () => {
   const cases = [
     "Swap 20 USDC to MON",
     "I need some MON using my USDC",
@@ -49,7 +49,7 @@ describe("router — must call Anthropic", () => {
   for (const text of cases) {
     it(`"${text}"`, async () => {
       const r = await routeRequest(text, null);
-      expect(r.anthropic).toBe(true);
+      expect(r.usesModel).toBe(true);
       expect(r.understanding).toBeNull();
     });
   }
@@ -70,19 +70,19 @@ describe("router — a fact question never swallows an actionable request riding
   it("a plain, standalone fact question still resolves locally", async () => {
     const r = await routeRequest("What is USDC?", null);
     expect(r.route).toBe("deterministic_query");
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
   });
 });
 
-describe("router — a fresh, unambiguous send/swap request still goes to Anthropic even when the deterministic engine could fully parse it", () => {
-  it("a clean 'Send 50 USDC to 0x...' is still routed to Anthropic (actionable_operation), not silently resolved locally", async () => {
+describe("router — a fresh, unambiguous send/swap request still goes to the model even when the deterministic engine could fully parse it", () => {
+  it("a clean 'Send 50 USDC to 0x...' is still routed to the model (actionable_operation), not silently resolved locally", async () => {
     const r = await routeRequest("Send 50 USDC to 0x1234567890abcdef1234567890abcdef12345678", null);
     expect(r.route).toBe("actionable_operation");
-    expect(r.anthropic).toBe(true);
+    expect(r.usesModel).toBe(true);
   });
 });
 
-describe("router — deterministic follow-ups resolve from context without another Anthropic call", () => {
+describe("router — deterministic follow-ups resolve from context without another model call", () => {
   it("'Actually make it 30.' against a pending swap amount resolves locally", async () => {
     const pending: Understanding = { kind: "swap", outcome: "complete", slots: { amount: "20", fromAsset: "USDC", toAsset: "MON" } };
     // classify.ts's correction-merge only ships for send_payment today (see
@@ -91,7 +91,7 @@ describe("router — deterministic follow-ups resolve from context without anoth
     const incompletePending: Understanding = { kind: "swap", outcome: "incomplete", slots: { amount: null, fromAsset: "USDC", toAsset: "MON" }, question: "How much USDC?" };
     const r = await routeRequest("30", incompletePending);
     expect(r.route).toBe("follow_up");
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding).toEqual({ kind: "swap", outcome: "complete", slots: expect.objectContaining({ amount: "30", fromAsset: "USDC", toAsset: "MON" }) });
     void pending; // (kept for symmetry/documentation with the complete-pending case below)
   });
@@ -100,7 +100,7 @@ describe("router — deterministic follow-ups resolve from context without anoth
     const pending: Understanding = { kind: "send_payment", outcome: "complete", slots: { amount: "50", asset: "USDC", recipient: "0x1234567890abcdef1234567890abcdef12345678" } };
     const r = await routeRequest("Actually make it 75.", pending);
     expect(r.route).toBe("follow_up");
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     if (r.understanding?.outcome === "complete") expect(r.understanding.slots.amount).toBe("75");
   });
 
@@ -116,7 +116,7 @@ describe("router — deterministic follow-ups resolve from context without anoth
     };
     const r = await routeRequest("0x1234567890abcdef1234567890abcdef12345678", incompletePending);
     expect(r.route).toBe("follow_up");
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.outcome).toBe("incomplete");
     if (r.understanding?.outcome === "incomplete") {
       expect(r.understanding.question).not.toMatch(/frequency/i);
@@ -125,12 +125,12 @@ describe("router — deterministic follow-ups resolve from context without anoth
   });
 });
 
-describe("router — an ambiguous follow-up still calls Anthropic, never guesses", () => {
+describe("router — an ambiguous follow-up still calls the model, never guesses", () => {
   it("'Use the other one.' against a pending intent that doesn't shape-match any slot escalates", async () => {
     const pending: Understanding = { kind: "swap", outcome: "incomplete", slots: { amount: "20", fromAsset: "USDC", toAsset: null }, question: "What token would you like to receive?" };
     const r = await routeRequest("Use the other one.", pending);
     expect(r.route).toBe("ambiguous");
-    expect(r.anthropic).toBe(true);
+    expect(r.usesModel).toBe(true);
     expect(r.understanding).toBeNull();
   });
 });
@@ -143,12 +143,12 @@ describe("router — transaction follow-ups that need conversation context to re
     ];
     const r = await routeRequest("Was that successful?", null, history);
     expect(r.route).toBe("ambiguous");
-    expect(r.anthropic).toBe(true);
+    expect(r.usesModel).toBe(true);
   });
 
   it("'Was that successful?' with NO prior conversation resolves locally — nothing for 'that' to conflict with", async () => {
     const r = await routeRequest("Was that successful?", null, []);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
   });
 
   it("a self-contained query ('show my latest transaction') resolves locally even with prior conversation present", async () => {
@@ -157,12 +157,12 @@ describe("router — transaction follow-ups that need conversation context to re
       { role: "assistant" as const, content: "You have 250 USDC." },
     ];
     const r = await routeRequest("Show my latest transaction", null, history);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.route).toBe("transaction_query");
   });
 });
 
-describe("router — Latency Task 6: market/token/trade follow-ups never spend an Anthropic call", () => {
+describe("router — Latency Task 6: market/token/trade follow-ups never spend a model call", () => {
   const TOKEN = "0x1234567890abcdef1234567890abcdef12345678";
   const pendingTokenLookup: Understanding = { kind: "token_lookup", outcome: "complete", slots: { tokenAddress: TOKEN } };
 
@@ -176,23 +176,23 @@ describe("router — Latency Task 6: market/token/trade follow-ups never spend a
     "What's the status of this token?",
   ];
   for (const text of marketFollowUps) {
-    it(`"${text}" (as a follow-up to an already-identified token) resolves locally, never Anthropic`, async () => {
+    it(`"${text}" (as a follow-up to an already-identified token) resolves locally, never the model`, async () => {
       const r = await routeRequest(text, pendingTokenLookup);
-      expect(r.anthropic).toBe(false);
+      expect(r.usesModel).toBe(false);
       expect(r.route).toBe("follow_up");
       expect(r.understanding?.kind).toBe("token_lookup");
     });
   }
 
-  it('"How much do I get for 2 MON?" merges the amount question, never Anthropic', async () => {
+  it('"How much do I get for 2 MON?" merges the amount question, never the model', async () => {
     const r = await routeRequest("How much do I get for 2 MON?", pendingTokenLookup);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.route).toBe("follow_up");
   });
 
   it('a FRESH message pasting a real CA alongside a market question is always deterministic, regardless of wording ("what is the FDV of 0x...?")', async () => {
     const r = await routeRequest(`What's the FDV of ${TOKEN}?`, null);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("token_lookup");
   });
 
@@ -203,14 +203,14 @@ describe("router — Latency Task 6: market/token/trade follow-ups never spend a
   it("a trade of the looked-up token (\"Buy 2 MON of this\") is answered by the trading rules, without a model call", async () => {
     const r = await routeRequest("Buy 2 MON of this", pendingTokenLookup);
     expect(r.route).toBe("actionable_operation");
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("trade");
   });
 
   it('"Sell 100 tokens" sells 100 of the looked-up token into MON', async () => {
     const r = await routeRequest("Sell 100 tokens", pendingTokenLookup);
     expect(r.route).toBe("actionable_operation");
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     const u = r.understanding;
     expect(u?.kind).toBe("trade");
     if (u?.kind === "trade" && u.outcome === "complete") {
@@ -230,7 +230,7 @@ describe("router — logging never leaks to the client, only structured dev obse
       const logged = spy.mock.calls.map((c) => c.join("\n")).join("\n");
       expect(logged).toContain("[AskPayAI Router]");
       expect(logged).toContain("route=simple_chat");
-      expect(logged).toContain("anthropic=false");
+      expect(logged).toContain("usesModel=false");
     } finally {
       spy.mockRestore();
     }

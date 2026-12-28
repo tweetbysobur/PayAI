@@ -59,7 +59,7 @@ describe("post-trade follow-up prompt — the offered 'Sell what you received' b
   // OperationCard's SuccessFollowUp button sends this exact phrase via
   // onQuickAction (== useAskChat's send()). It MUST match SELL_JUST_BOUGHT_RE
   // so it resolves through the deterministic sell-the-last-purchase path (no
-  // fresh Anthropic call), never falling through to a generic classification.
+  // fresh model call), never falling through to a generic classification.
   // This guards the button copy and the handler from drifting apart.
   const FOLLOW_UP_TEXT = "Can I sell what I just bought?";
 
@@ -183,12 +183,12 @@ function mockFetch(responder: (url: string, body: Record<string, unknown> | unde
 type CreateFn = (...args: unknown[]) => unknown;
 let mockCreate: ReturnType<typeof vi.fn<CreateFn>>;
 vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn().mockImplementation(function AnthropicMock() {
+  default: vi.fn().mockImplementation(function ModelMock() {
     return { messages: { create: (...args: unknown[]) => mockCreate(...args) } };
   }),
 }));
 
-describe("cost — the deterministic follow-up path never spends an Anthropic call", () => {
+describe("cost — the deterministic follow-up path never spends a model call", () => {
   const ORIGINAL_KEY = process.env.ANTHROPIC_API_KEY;
   beforeEach(() => {
     process.env.ANTHROPIC_API_KEY = "test-key";
@@ -199,7 +199,7 @@ describe("cost — the deterministic follow-up path never spends an Anthropic ca
     vi.restoreAllMocks();
   });
 
-  it("'what's the price now' resolved to a known address dispatches token_lookup directly -- zero Anthropic calls", async () => {
+  it("'what's the price now' resolved to a known address dispatches token_lookup directly -- zero model calls", async () => {
     const { restore } = mockFetch(() => ({ status: "token", data: {
       name: "Random Token", symbol: "RANDO", decimals: 18, totalSupply: null, verified: false, userBalance: null, isTradable: true,
       explorerUrl: "https://x", market: { price: "1.23", priceQuoteAsset: "USD", liquidity: null, volume24h: null, priceChange24h: null, quoteAssetsChecked: ["USDC"], routes: [], signals: [], lastUpdated: Date.now() },
@@ -207,7 +207,7 @@ describe("cost — the deterministic follow-up path never spends an Anthropic ca
     try {
       // This is exactly what answerPriceNow constructs once
       // findCurrentTokenAddress resolves a real address -- respondToUnderstanding
-      // dispatches it directly, never through classifyMessage/Anthropic.
+      // dispatches it directly, never through classifyMessage/the model.
       const understanding: Understanding = { kind: "token_lookup", outcome: "complete", slots: { tokenAddress: TOKEN } };
       const r = await respondToUnderstanding(understanding, WALLET);
       expect(r.message.operation?.intent.kind).toBe("token_intelligence");
@@ -215,7 +215,7 @@ describe("cost — the deterministic follow-up path never spends an Anthropic ca
     } finally { restore(); }
   });
 
-  it("'can I sell what I just bought' reversed into a trade Understanding dispatches directly -- zero Anthropic calls", async () => {
+  it("'can I sell what I just bought' reversed into a trade Understanding dispatches directly -- zero model calls", async () => {
     const { restore } = mockFetch(() => ({ ok: true, action: "sell", spend: { amount: "12345", token: "RANDO" }, receive: { amount: "49.8", token: "USDC" }, rate: "x", minimumReceived: "x", priceImpact: null, highPriceImpact: false, route: { provider: "Uniswap v3", path: ["RANDO", "USDC"] }, slippage: "0.50%", network: "Monad", quotedAt: Date.now(), fee: null }));
     try {
       // Exactly what sellLastPurchase constructs from a confirmed trade's own

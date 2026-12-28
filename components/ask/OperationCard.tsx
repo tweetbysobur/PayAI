@@ -911,7 +911,7 @@ function TradePreviewBody({ intent }: { intent: Extract<Operation["intent"], { k
  *  onQuickAction (the same send() the composer uses), matching the exact
  *  phrasing useAskChat's deterministic SELL_JUST_BOUGHT_RE already resolves
  *  against the last confirmed trade — no new execution path, no fresh
- *  Anthropic call. Deliberately not offered after a SELL (there's nothing
+ *  model call. Deliberately not offered after a SELL (there's nothing
  *  obvious to chain), nor for payment/swap successes. */
 function SuccessFollowUp({ intent, onQuickAction }: { intent: Operation["intent"]; onQuickAction?: (text: string) => void }) {
   if (!onQuickAction || intent.kind !== "trade_preview" || intent.data.action !== "buy") return null;

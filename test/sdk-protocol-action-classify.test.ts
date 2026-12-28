@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * the WMON action genuinely registers and routeRequest genuinely routes it.
  *
  * routeRequest is the deterministic front gate; for a detected protocol
- * action it returns the understanding directly with anthropic:false (proven
+ * action it returns the understanding directly with usesModel:false (proven
  * below), so no live model call is involved and the model can never be handed
  * a protocol action to (mis)interpret.
  */
@@ -33,10 +33,10 @@ afterEach(async () => {
 });
 
 describe("protocol_action discovery — detected, deterministic, registry-gated", () => {
-  it("'wrap 1 MON' resolves to the registered WMON wrap action, deterministically (no Anthropic)", async () => {
+  it("'wrap 1 MON' resolves to the registered WMON wrap action, deterministically (no model call)", async () => {
     const { routeRequest } = await import("@/lib/ask/intent/classify");
     const r = await routeRequest("wrap 1 MON", null);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     const u = r.understanding!;
     expect(u.outcome).toBe("complete");
     if (u.outcome !== "complete") throw new Error("expected complete");
@@ -87,7 +87,7 @@ describe("Phase 8 — Aave V3 Monad supply/withdraw discovery", () => {
     const { getStablecoin } = await import("@/lib/monad/config");
     const { routeRequest } = await import("@/lib/ask/intent/classify");
     const r = await routeRequest("Supply 100 USDC to Aave", null);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     const u = r.understanding!;
     if (u.outcome !== "complete") throw new Error("expected complete");
     expect(u.kind).toBe("protocol_action");
@@ -115,7 +115,7 @@ describe("Phase 8 — Aave V3 Monad supply/withdraw discovery", () => {
     const { getStablecoin } = await import("@/lib/monad/config");
     const { routeRequest } = await import("@/lib/ask/intent/classify");
     const r = await routeRequest("Withdraw 50 USDC from Aave", null);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     const u = r.understanding!;
     if (u.outcome !== "complete") throw new Error("expected complete");
     expect(u.kind).toBe("protocol_action");
@@ -243,7 +243,7 @@ describe("curated intents always win over a superficially similar protocol actio
 
 describe("the LLM can never emit protocol_action", () => {
   it("protocol_action is excluded from the classifier's allowed kinds", async () => {
-    // A structural guard: the enum the Anthropic tool schema is built from
+    // A structural guard: the enum the model tool schema is built from
     // must not contain protocol_action. If a future edit re-includes it,
     // this goes red.
     const { readFileSync } = await import("node:fs");

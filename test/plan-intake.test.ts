@@ -186,7 +186,7 @@ describe("createPlanFromText", () => {
   it("intake.ts: no LLM, network, signing, quoting, recipient resolution, Ask, runner or app imports; randomness only from node:crypto", () => {
     const src = readFileSync(join(process.cwd(), "lib/plan-intake/intake.ts"), "utf8");
     for (const bad of ["fetch(", "getPublicClient(", "sendTransaction", "writeContract", "signTransaction", "signMessage", "privateKeyToAccount",
-      "MONAD_AGENT_PRIVATE_KEY", "quoteAction", "readPlatformFeeTerms", "resolveRecipientInput(", "resolveDomain(", "Anthropic", "sanitizeInput",
+      "MONAD_AGENT_PRIVATE_KEY", "quoteAction", "readPlatformFeeTerms", "resolveRecipientInput(", "resolveDomain(", "Anthropic", "ai/model", "sanitizeInput",
       "process.env", "Date.now", "Math.random", "approvePlan"]) {
       expect(src.includes(bad), `intake.ts must not reference ${bad}`).toBe(false);
     }

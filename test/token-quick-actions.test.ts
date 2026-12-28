@@ -87,7 +87,7 @@ describe("every message the card sends is a complete trade, answered by the dete
     it(text.replace(TOKEN, "<token>"), async () => {
       const { routeRequest } = await import("@/lib/ask/intent/classify");
       const r = await routeRequest(text, null);
-      expect(r.anthropic).toBe(false);
+      expect(r.usesModel).toBe(false);
       const u = r.understanding;
       expect(u?.kind).toBe("trade");
       expect(u?.outcome).toBe("complete");

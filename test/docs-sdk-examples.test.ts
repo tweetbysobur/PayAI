@@ -43,7 +43,7 @@ describe("/docs/sdk examples route to the documented actions", () => {
   ])("%s → %s/%s", async (text, protocolId, actionId) => {
     const { routeRequest } = await import("@/lib/ask/intent/classify");
     const r = await routeRequest(text, null);
-    expect(r.anthropic, "no model call").toBe(false);
+    expect(r.usesModel, "no model call").toBe(false);
     const u = r.understanding!;
     expect(u.outcome).toBe("complete");
     if (u.outcome !== "complete") throw new Error("expected complete");

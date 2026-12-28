@@ -11,7 +11,7 @@ type CreateFn = (...args: unknown[]) => unknown;
 let mockCreate: ReturnType<typeof vi.fn<CreateFn>>;
 
 vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn().mockImplementation(function AnthropicMock() {
+  default: vi.fn().mockImplementation(function ModelMock() {
     return { messages: { create: (...args: unknown[]) => mockCreate(...args) } };
   }),
 }));
@@ -185,7 +185,7 @@ describe("swap — missing output token needs real understanding, honestly", () 
   });
 });
 
-describe("cost — after Anthropic understands the swap intent once, nothing downstream calls it again", () => {
+describe("cost — after the model understands the swap intent once, nothing downstream calls it again", () => {
   const ORIGINAL_KEY = process.env.ANTHROPIC_API_KEY;
   beforeEach(() => {
     process.env.ANTHROPIC_API_KEY = "test-key";
@@ -196,18 +196,18 @@ describe("cost — after Anthropic understands the swap intent once, nothing dow
     process.env.ANTHROPIC_API_KEY = ORIGINAL_KEY;
   });
 
-  it("classify once (Anthropic), then quote + execute + confirm are pure application logic — one call total", async () => {
+  it("classify once (the model), then quote + execute + confirm are pure application logic — one call total", async () => {
     mockCreate.mockResolvedValue({
       content: [{ type: "tool_use", id: "t1", name: "submit_understanding", input: { kind: "swap", outcome: "complete", slots: { amount: "20", fromAsset: "USDC", toAsset: "MON" } } }],
     });
     const { understand } = await import("@/lib/ask/intent/classify");
     const { respondToUnderstanding: respond, executeSwapIntent } = await import("@/lib/ask/intent/orchestrate");
 
-    // Step 1: understand — the one and only Anthropic call for this flow.
+    // Step 1: understand — the one and only model call for this flow.
     const understanding = await understand("I need MON using the USDC in my wallet.", [], null);
     expect(mockCreate).toHaveBeenCalledTimes(1);
 
-    // Step 2: quote retrieval (dispatchSwap) — pure application logic, no Anthropic.
+    // Step 2: quote retrieval (dispatchSwap) — pure application logic, no model call.
     const { restore } = mockFetch(() => ({
       decision: "swap_ready", provider: "Uniswap v3",
       swap: { quote: { fromToken: "USDC", toToken: "MON", amountIn: 20, amountOut: 42.8, minAmountOut: 42.6, feeTier: 3000, slippage: 0.005, priceImpact: 0.001 }, steps: [{ kind: "swap", label: "Swap", tx: { to: "0xrouter", data: "0xdead", value: "0x0" } }], summary: "Swap 20 USDC for ~42.8 MON" },
@@ -218,7 +218,7 @@ describe("cost — after Anthropic understands the swap intent once, nothing dow
     } finally { restore(); }
     expect(mockCreate).toHaveBeenCalledTimes(1); // still just the one call
 
-    // Step 3: confirmation / execution — pure application logic, no Anthropic.
+    // Step 3: confirmation / execution — pure application logic, no model call.
     const { restore: restoreConfirm } = mockFetch(() => ({ success: true, explorerUrl: "https://explorer.monad.xyz/tx/0xswap" }));
     try {
       const wallet = { sendTransaction: vi.fn().mockResolvedValue("0xswap"), waitForReceipt: vi.fn().mockResolvedValue({ status: "success" }) };
@@ -226,6 +226,6 @@ describe("cost — after Anthropic understands the swap intent once, nothing dow
       const final = await executeSwapIntent(op, wallet, WALLET);
       expect(final.status).toBe("success");
     } finally { restoreConfirm(); }
-    expect(mockCreate).toHaveBeenCalledTimes(1); // token validation, quote, execution, confirmation — zero extra Anthropic calls
+    expect(mockCreate).toHaveBeenCalledTimes(1); // token validation, quote, execution, confirmation — zero extra model calls
   });
 });

@@ -10,7 +10,7 @@ import type { Understanding } from "@/lib/ask/intent/types";
 type CreateFn = (...args: unknown[]) => unknown;
 let mockCreate: ReturnType<typeof vi.fn<CreateFn>>;
 vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn().mockImplementation(function AnthropicMock() {
+  default: vi.fn().mockImplementation(function ModelMock() {
     return { messages: { create: (...args: unknown[]) => mockCreate(...args) } };
   }),
 }));

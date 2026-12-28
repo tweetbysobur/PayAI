@@ -812,7 +812,7 @@ describe("security", () => {
     for (const f of ["lib/plan/service.ts", "lib/sdk/preview.ts"]) {
       const src = readFileSync(join(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       for (const bad of ["signTransaction", "signMessage", "sendTransaction", "sendRawTransaction", "writeContract", "privateKey",
-        "createWalletClient", "getPublicClient", "encodeFunctionData", "anthropic", "openai", "fetch(", ".build(", "@/lib/monad/wallet"]) {
+        "createWalletClient", "getPublicClient", "encodeFunctionData", "anthropic", "ai/model", "openai", "fetch(", ".build(", "@/lib/monad/wallet"]) {
         expect(src.includes(bad), `${f} contains ${bad}`).toBe(false);
       }
     }

@@ -345,7 +345,7 @@ describe("review.ts is a projection only", () => {
   it("no network, quote, signing, resolution, env, clock or randomness — and no runner/Ask/app imports", () => {
     const src = readFileSync(join(process.cwd(), "lib/plan/review.ts"), "utf8");
     for (const bad of ["fetch(", "getPublicClient(", "sendTransaction", "writeContract", "signTransaction", "signMessage", "privateKeyToAccount",
-      "MONAD_AGENT_PRIVATE_KEY", "quoteAction", "readPlatformFeeTerms", "resolveRecipientInput(", "resolveDomain(", "Anthropic", "process.env",
+      "MONAD_AGENT_PRIVATE_KEY", "quoteAction", "readPlatformFeeTerms", "resolveRecipientInput(", "resolveDomain(", "Anthropic", "ai/model", "process.env",
       "Date.now", "Math.random", "randomUUID", "validateIntentGraph"]) {
       expect(src.includes(bad), `review.ts must not reference ${bad}`).toBe(false);
     }

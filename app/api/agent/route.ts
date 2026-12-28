@@ -302,7 +302,7 @@ export async function POST(req: NextRequest) {
   // 1. Understand. skipLLMRefinement is set by Ask PayAI's own dispatch
   // functions for text they built themselves (already-classified, canonical
   // "Send 50 USDC to 0x..." reconstructions) — refining an unambiguous,
-  // machine-generated string would just be a second paid Anthropic call for
+  // machine-generated string would just be a second paid model call for
   // an understanding Ask PayAI's semantic layer already reached once.
   const { intent, source } = await parseIntent(text, { skipLLM: body.skipLLMRefinement === true });
   trace.push({

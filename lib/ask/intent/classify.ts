@@ -7,30 +7,30 @@
  * pipeline. orchestrate.ts is the only thing allowed to act on what this
  * returns, and only after the user explicitly confirms.
  *
- * `understand()` is a lightweight ROUTER first, an Anthropic caller second —
+ * `understand()` is a lightweight ROUTER first, a model caller second —
  * see routeRequest() below. Most messages (greetings, factual questions,
  * read-only wallet/transaction queries the deterministic engine can
  * confidently resolve, and follow-ups that merge into an already-classified
- * pending intent) are answered without ever touching the network. Anthropic
+ * pending intent) are answered without ever touching the network. The model
  * is reserved for messages that actually need semantic reasoning: a fresh
  * money-moving request (send/swap/schedule/recurring/distribution — these
  * always get a real understanding pass, never a locally-guessed shortcut,
  * even when the deterministic engine thinks it already has every field) or
  * anything the deterministic engine can't confidently place at all.
  *
- * When Anthropic IS needed, understandWithLLM makes a real model call
+ * When the model IS needed, understandWithLLM makes a real model call
  * (forced tool output), given the conversation so far and any in-flight
  * (pending) intent so it can merge a follow-up ("20", "make it 30") into
  * what's already being built. If no key is configured, or a live call
  * fails, the router's own engine (classifyFresh/tryMergePending — also what
- * every "skip Anthropic" route above is answered from) is used instead —
+ * every "skip the model" route above is answered from) is used instead —
  * reduced to recognizable keywords rather than open-ended phrasing, and
  * honest about that limit.
  *
  * Server-only — never bundle this (or an API key) into client code.
  */
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { estimateCostUsd, modelClient, modelConfigured, textModel, type ModelToolCall } from "@/lib/ai/model";
 import { ASK_INTENT_KINDS, type AskIntentKind, type AskSlots, type Understanding } from "./types";
 import { ensureBuiltinsRegistered } from "@/lib/sdk/bootstrap";
 import { getAction, getCurrentActionVersion } from "@/lib/sdk/registry";
@@ -46,7 +46,7 @@ export interface ConversationTurn {
   content: string;
 }
 
-// The kinds the Anthropic classifier is allowed to emit. "protocol_action"
+// The kinds the model classifier is allowed to emit. "protocol_action"
 // is deliberately EXCLUDED: SDK protocol actions are only ever produced by
 // the deterministic, registry-gated detector below (detectProtocolAction),
 // never inferred by the model — so the model can never select a protocol,
@@ -190,7 +190,7 @@ function contextTokenFrom(pending: Understanding | null): string | null {
 }
 
 /** Resolves whichever side of a trade wasn't explicitly named, the same way
- *  regardless of whether Anthropic or the deterministic fast path produced
+ *  regardless of whether the model or the deterministic fast path produced
  *  the slots (both funnel through this):
  *   - BUY with no toAsset named -> the previously identified context token
  *     (that's what "this"/"it" means for a buy: the thing being acquired).
@@ -313,7 +313,7 @@ function naturalMissingSlotQuestion(kind: AskIntentKind, key: keyof AskSlots): s
  *  "unclear" with a safe fallback reply, never to something that LOOKS
  *  actionable without actually being validated. `contextTokenAddress` is
  *  applied here (not left to the model) so "this"/"it" resolves the exact
- *  same way regardless of whether Anthropic or the deterministic fast path
+ *  same way regardless of whether the model or the deterministic fast path
  *  produced the trade — see applyTradeContext's own doc. */
 function coerce(raw: Record<string, unknown>, contextTokenAddress: string | null = null): Understanding {
   const kind = typeof raw.kind === "string" ? raw.kind : "unclear";
@@ -369,12 +369,8 @@ async function understandWithLLM(
   pending: Understanding | null,
   deterministic?: Understanding,
 ): Promise<Understanding> {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
-  // Sonnet, not Opus: this is a narrow, tool-schema-constrained extraction
-  // task (classify + fill slots), not open-ended reasoning -- Opus's extra
-  // latency bought little here. Overridable via VERIPAYAI_MODEL if a
-  // deployment needs a different tier.
-  const model = process.env.VERIPAYAI_MODEL || "claude-sonnet-5";
+  const client = modelClient();
+  const model = textModel();
 
   const contextLines = history.slice(-8).map((t) => `${t.role === "user" ? "User" : "Ask PayAI"}: ${t.content}`).join("\n");
   const pendingLine = pending ? `Pending intent (merge into this if the new message relates to it): ${JSON.stringify(pending)}` : "No pending intent.";
@@ -396,13 +392,13 @@ async function understandWithLLM(
   if (msg.usage) {
     const cost = estimateCostUsd(model, msg.usage.input_tokens, msg.usage.output_tokens);
     console.log([
-      "[AskPayAI Router]", "anthropic_call=true", `model=${model}`,
+      "[AskPayAI Router]", "model_call=true", `model=${model}`,
       `input_tokens=${msg.usage.input_tokens}`, `output_tokens=${msg.usage.output_tokens}`,
       ...(cost != null ? [`est_cost_usd=${cost.toFixed(5)}`] : []),
     ].join("\n"));
   }
 
-  const tool = msg.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+  const tool = msg.content.find((b): b is ModelToolCall => b.type === "tool_use");
   if (!tool) return { kind: "unclear", outcome: "unclear", reply: "I'm not quite sure what you'd like to do — could you say a bit more?" };
   // Recipient fill-in runs BEFORE provenance and only when the model named no
   // recipient at all: if the model named a different one, provenance drops it
@@ -447,9 +443,9 @@ export function enforceRecipientProvenance(
  * Resolves a follow-up against an already-known pending intent — filling a
  * missing slot ("50" after "How much?") or correcting a complete one
  * ("actually make it 75"). Deliberately synchronous and side-effect-free:
- * this is the piece routeRequest() trusts to skip Anthropic for a follow-up
+ * this is the piece routeRequest() trusts to skip the model for a follow-up
  * even on a money-moving intent, since it's only ever a small, unambiguous
- * substitution into a request Anthropic (or a confidently-matched
+ * substitution into a request the model (or a confidently-matched
  * deterministic detector) already classified once — never a fresh guess.
  * Returns null when the message doesn't clearly answer/correct anything,
  * so the caller can fall through to a fresh classification instead.
@@ -457,7 +453,7 @@ export function enforceRecipientProvenance(
 /** Keywords that mean "tell me more about the token we're already talking
  *  about" — narrow enough to never misfire on an unrelated follow-up (e.g.
  *  "what's my wallet balance?" doesn't match), broad enough to cover the
- *  conversation-context requirement without ever needing an Anthropic call:
+ *  conversation-context requirement without ever needing a model call:
  *  once a token_lookup is pending, a plain question using one of these words
  *  and naming no NEW address just re-resolves the SAME address. */
 const TOKEN_FOLLOWUP_RE = /\b(price|worth|value|liquidity|liquid|volume|tradable|trade(?:able)?|pair|pairs|route|routes|supply|decimals|holders|verified|legit|scam|contract|market\s*cap|mcap|fdv|status|progress|graduated|bonding\s*curve|creator|pool)\b/i;
@@ -493,7 +489,7 @@ const TOKEN_ASSET_MENTION_RE = /\b(USDC|W?MON)\b/i;
  *  ("trade volume?") and, importantly, a real swap that merely opens with the
  *  word ("trade tokens for USDC", "trade 50 USDC for MON") all still fall
  *  through to detectSwapIntent exactly as before. Every phrasing here reaches
- *  Anthropic in production regardless — this only decides how well the
+ *  the model in production regardless — this only decides how well the
  *  key-free fallback copes with one specific button. */
 const TRADE_SIGNAL_RE = /\b(buy|purchase|sell)\b|\bswap\b[^.!?]*\b(this|it|that)\b|\$\s*\d|\bhalf\b[^.!?]*\bmy\b|\ball\s+my\b|\bmy\s+(?:entire|whole)\b|\b(can\s+i\s+get|get\s+me)\b|^\s*(?:trade|swap)\s+(?:a\s+|an\s+|some\s+)?(?:tokens?|crypto|coins?)\s*[.!?]?\s*$|^\s*(?:trade|swap)\s*[.!?]*\s*$/i;
 
@@ -695,7 +691,7 @@ function tryMergePending(text: string, pending: Understanding | null): Understan
   // token mention ("use MON instead") could mean either fromAsset or
   // toAsset, and guessing which one would risk quoting the wrong pair; that
   // case (and any token outside MON/USDC, which this fallback doesn't even
-  // check for) is left to Anthropic rather than resolved incorrectly here.
+  // check for) is left to the model rather than resolved incorrectly here.
   if (pending && pending.outcome === "complete" && pending.kind === "swap") {
     const trimmed = text.trim();
     if (/\b(actually|instead|change it|update it|make it|correct(ion)?)\b/i.test(trimmed)) {
@@ -711,12 +707,12 @@ function tryMergePending(text: string, pending: Understanding | null): Understan
 }
 
 /** Best-effort deterministic extraction for the clearest trade phrasings —
- *  the FALLBACK used only when Anthropic isn't configured or fails (a fresh
- *  trade always gets a real Anthropic pass otherwise, same as
+ *  the FALLBACK used only when the model isn't configured or fails (a fresh
+ *  trade always gets a real model pass otherwise, same as
  *  send_payment/swap — see routeRequest's own rule on this). Not required to
  *  handle every phrasing perfectly; genuinely open-ended wording ("Use half
  *  of my USDC to buy this, but not more than what I'd need for gas") is
- *  exactly what Anthropic is for. Checked BEFORE detectSwapIntent in
+ *  exactly what the model is for. Checked BEFORE detectSwapIntent in
  *  classifyFresh below so a message like "swap 100 USDC into this token"
  *  never reaches detectSwapIntent at all — that detector also triggers on
  *  "swap"/"trade" and would otherwise capture "this" as a literal (bogus)
@@ -954,7 +950,7 @@ async function classifyFresh(text: string, pending: Understanding | null = null)
 }
 
 /* ── The router ────────────────────────────────────────────────────────────
- * routeRequest() decides, BEFORE any Anthropic call, whether one is needed
+ * routeRequest() decides, BEFORE any model call, whether one is needed
  * at all. It is deliberately small and deterministic — not a parallel
  * keyword classifier competing with the real natural-language layer, just a
  * front gate that recognizes the messages the application can already
@@ -977,13 +973,13 @@ export type RouteCategory = (typeof ROUTE_CATEGORIES)[number];
 
 export interface RouteResult {
   route: RouteCategory;
-  /** Whether understand() needs to make a real Anthropic call for this. */
-  anthropic: boolean;
-  /** Set (and authoritative) whenever anthropic is false. */
+  /** Whether understand() needs to make a real model call for this. */
+  usesModel: boolean;
+  /** Set (and authoritative) whenever usesModel is false. */
   understanding: Understanding | null;
   /** The deterministic engine's own best guess either way — used as the
-   *  fallback if anthropic is true but no key is configured, or a live call
-   *  fails. Never used as the primary answer when anthropic is true. */
+   *  fallback if usesModel is true but no key is configured, or a live call
+   *  fails. Never used as the primary answer when usesModel is true. */
   fallback: Understanding;
 }
 
@@ -1026,7 +1022,7 @@ const MONEY_ACTION_VERBS_RE = /\b(send|pay|swap|convert|exchange|trade|schedule|
 
 /**
  * Deterministic detection of an SDK protocol action (Phase 2). This is the
- * ONLY producer of the "protocol_action" kind — the Anthropic classifier
+ * ONLY producer of the "protocol_action" kind — the model classifier
  * can't emit it (see CLASSIFY_KINDS) — and it is called LAST in classifyFresh,
  * after every curated detector has already declined, so a curated intent
  * always wins over a superficially similar protocol-action phrase.
@@ -1136,7 +1132,7 @@ function detectAaveAction(text: string, activeChainId: number): Understanding | 
 
 /** Detects "what is this token, 0x...", a bare address, "check this CA:
  *  0x...", etc. — purely mechanical (one regex match plus a negative
- *  keyword check), so this is answered without ever spending an Anthropic
+ *  keyword check), so this is answered without ever spending a model
  *  call on it, no matter how the user phrases it. */
 function detectTokenLookup(text: string): Understanding | null {
   const match = text.match(EVM_ADDRESS_RE);
@@ -1146,7 +1142,7 @@ function detectTokenLookup(text: string): Understanding | null {
 }
 
 /** Ordinary conversation with no operation implied — answered locally,
- *  never worth an Anthropic call. */
+ *  never worth a model call. */
 function matchSimpleChat(text: string): string | null {
   const t = text.trim();
   // Mirrors the empty state's four on-ramps, in the same words — "trade a
@@ -1192,53 +1188,53 @@ function matchDeterministicFact(text: string): string | null {
 // context that may point at something other than "the most recent one".
 // Only the self-contained shape is trusted locally; a bare pronoun WITH
 // real prior conversation to (possibly wrongly) default away from goes to
-// Anthropic, which can actually read the referent back out of that history.
+// the model, which can actually read the referent back out of that history.
 const SELF_CONTAINED_TX_RE = /\b(latest|last|recent|most\s+recent)\b/i;
 const REFERENTIAL_PRONOUN_RE = /\b(that|it|this)\b/i;
 
-/** Decides whether this message needs Anthropic before anything is spent on
+/** Decides whether this message needs the model before anything is spent on
  *  it. See the module-level comment above for the categories and the
  *  reasoning behind which ones skip a real call. */
 export async function routeRequest(text: string, pending: Understanding | null, history: ConversationTurn[] = []): Promise<RouteResult> {
   const chatReply = matchSimpleChat(text);
   if (chatReply) {
     const u: Understanding = { kind: "chat", outcome: "chat", reply: chatReply };
-    return { route: "simple_chat", anthropic: false, understanding: u, fallback: u };
+    return { route: "simple_chat", usesModel: false, understanding: u, fallback: u };
   }
   const factReply = matchDeterministicFact(text);
   if (factReply) {
     const u: Understanding = { kind: "chat", outcome: "chat", reply: factReply };
-    return { route: "deterministic_query", anthropic: false, understanding: u, fallback: u };
+    return { route: "deterministic_query", usesModel: false, understanding: u, fallback: u };
   }
 
   // A message with a split verb is ALWAYS a fresh split, answered entirely by
   // the deterministic split path (lib/ask/intent/split.ts): a preview-ready
   // split or a specific clarification — never a pending-intent merge, never
   // the single-recipient send detector (which would read "send 50 USDC split
-  // between A, B and C" as a send of everything to A), and never Anthropic.
+  // between A, B and C" as a send of everything to A), and never the model.
   // A room request is answered by the Rooms API through the room card, never
   // by the model (lib/ask/intent/roomIntent.ts). Checked before split/compound:
   // "a room for 100 USDC for 5 people" is one room, not a split.
   const room = detectRoomRequest(text);
-  if (room) return { route: "actionable_operation", anthropic: false, understanding: room, fallback: room };
+  if (room) return { route: "actionable_operation", usesModel: false, understanding: room, fallback: room };
 
   // "send -1 MON": a minus sign is never dropped to read it as a positive
   // amount (the number parsers below match the digits alone). Answered here,
   // before any model, and nothing is prepared.
   if (NEGATIVE_AMOUNT_RE.test(text) && MONEY_VERB_RE.test(text)) {
     const u: Understanding = { kind: "unsupported", outcome: "unsupported", capability: "negative_amount", reply: "Amounts have to be positive — a payment can't be negative. Write the amount you want to send, like “send 1 MON to name.nad”. Nothing was prepared." };
-    return { route: "actionable_operation", anthropic: false, understanding: u, fallback: u };
+    return { route: "actionable_operation", usesModel: false, understanding: u, fallback: u };
   }
 
   const split = await detectSplit(text);
-  if (split) return { route: "actionable_operation", anthropic: false, understanding: split, fallback: split };
+  if (split) return { route: "actionable_operation", usesModel: false, understanding: split, fallback: split };
 
   // More than one action (or more than one recipient for one action) can't be
   // held by this path's single operation. Say so and prepare nothing, rather
   // than keep one action and silently drop the rest (lib/ask/intent/compound.ts).
   // Several exactly-written actions are the plan path's (lib/ask/planTurn.ts).
   const compound = detectCompoundRequest(text);
-  if (compound) return { route: "actionable_operation", anthropic: false, understanding: compound, fallback: compound };
+  if (compound) return { route: "actionable_operation", usesModel: false, understanding: compound, fallback: compound };
 
   // A money-moving request with timing the schedule engine can't honour (a
   // time of day, a timezone, "every 2 weeks", "October 20", "tonight"…) is
@@ -1248,7 +1244,7 @@ export async function routeRequest(text: string, pending: Understanding | null, 
     const timing = unreadableTiming(text);
     if (timing) {
       const u: Understanding = { kind: "unsupported", outcome: "unsupported", capability: "schedule_timing", reply: unreadableTimingReply(timing) };
-      return { route: "actionable_operation", anthropic: false, understanding: u, fallback: u };
+      return { route: "actionable_operation", usesModel: false, understanding: u, fallback: u };
     }
   }
 
@@ -1266,40 +1262,40 @@ export async function routeRequest(text: string, pending: Understanding | null, 
   // are deterministic, so they never wait on a model or a pending question.
   if (EVM_ADDRESS_RE.test(text) && /\b(buy|purchase|sell)\b/i.test(text)) {
     const tokenTrade = detectTradeFresh(text, null);
-    if (tokenTrade) return { route: "actionable_operation", anthropic: false, understanding: tokenTrade, fallback: tokenTrade };
+    if (tokenTrade) return { route: "actionable_operation", usesModel: false, understanding: tokenTrade, fallback: tokenTrade };
   }
 
   const merged = tryMergePending(text, pending);
-  if (merged) return { route: "follow_up", anthropic: false, understanding: merged, fallback: merged };
+  if (merged) return { route: "follow_up", usesModel: false, understanding: merged, fallback: merged };
 
   const tokenLookup = detectTokenLookup(text);
-  if (tokenLookup) return { route: "deterministic_query", anthropic: false, understanding: tokenLookup, fallback: tokenLookup };
+  if (tokenLookup) return { route: "deterministic_query", usesModel: false, understanding: tokenLookup, fallback: tokenLookup };
 
   const fresh = await classifyFresh(text, pending);
   // classifyFresh only ever actually returns an actionable kind (complete or
   // incomplete) or "unclear" — this check also narrows fresh.kind to
   // AskIntentKind for the Set lookups below.
   if (fresh.outcome !== "incomplete" && fresh.outcome !== "complete") {
-    return { route: "ambiguous", anthropic: true, understanding: null, fallback: fresh };
+    return { route: "ambiguous", usesModel: true, understanding: null, fallback: fresh };
   }
   if (
     (fresh.kind === "transaction_status" || fresh.kind === "transaction_details") &&
     history.length > 0 && REFERENTIAL_PRONOUN_RE.test(text) && !SELF_CONTAINED_TX_RE.test(text)
   ) {
-    return { route: "ambiguous", anthropic: true, understanding: null, fallback: fresh };
+    return { route: "ambiguous", usesModel: true, understanding: null, fallback: fresh };
   }
   if (READONLY_KINDS.has(fresh.kind)) {
     const route: RouteCategory = TRANSACTION_KINDS.has(fresh.kind) ? "transaction_query" : "wallet_query";
-    return { route, anthropic: false, understanding: fresh, fallback: fresh };
+    return { route, usesModel: false, understanding: fresh, fallback: fresh };
   }
   // A detected SDK protocol action is DETERMINISTIC and registry-gated (see
-  // detectProtocolAction) — it must never be sent to Anthropic. The LLM
+  // detectProtocolAction) — it must never be sent to the model. The LLM
   // schema deliberately excludes "protocol_action" (see CLASSIFY_KINDS), so
   // routing it to a live call would just lose it; and there is nothing for a
   // model to interpret — the action, version, and amount were all resolved
   // mechanically. Returned as the authoritative understanding, no call spent.
   if (fresh.kind === "protocol_action") {
-    return { route: "actionable_operation", anthropic: false, understanding: fresh, fallback: fresh };
+    return { route: "actionable_operation", usesModel: false, understanding: fresh, fallback: fresh };
   }
   // A trade of the token just looked up ("buy this with 10 MON", "sell 50%")
   // follows the same deterministic rules as one naming the address.
@@ -1307,42 +1303,24 @@ export async function routeRequest(text: string, pending: Understanding | null, 
   // model's read; nothing here ever executes without the user's confirm.
   if (fresh.kind === "trade" && !QUESTION_START_RE.test(text) && !/\?\s*$/.test(text) &&
       [fresh.slots.fromAsset, fresh.slots.toAsset].some((x) => !!x && EVM_ADDRESS_RE.test(x))) {
-    return { route: "actionable_operation", anthropic: false, understanding: fresh, fallback: fresh };
+    return { route: "actionable_operation", usesModel: false, understanding: fresh, fallback: fresh };
   }
   // A FRESH send_payment/swap/schedule_payment/recurring_payment/
-  // distribution always gets a real Anthropic read, even when the
+  // distribution always gets a real model read, even when the
   // deterministic engine thinks it already has every field — a clean
   // "Send 50 USDC to 0x..." is exactly as easy for a human to read as it is
   // for a keyword matcher, but money-moving intent deserves real semantic
   // understanding, not a locally-guessed shortcut. A FOLLOW-UP correcting
-  // an already-Anthropic-vetted pending operation is the different, safe
+  // an already-model-vetted pending operation is the different, safe
   // case handled above by tryMergePending.
-  return { route: "actionable_operation", anthropic: true, understanding: null, fallback: fresh };
-}
-
-/** Rough, dev-facing cost estimate — never shown to users, only logged.
- *  Rates are USD per 1M tokens; unrecognized models log token counts only. */
-const MODEL_PRICING_PER_MILLION: Record<string, { input: number; output: number }> = {
-  "claude-opus-4-8": { input: 5, output: 25 },
-  "claude-opus-4-7": { input: 5, output: 25 },
-  "claude-opus-4-6": { input: 5, output: 25 },
-  "claude-opus-5": { input: 5, output: 25 },
-  "claude-sonnet-5": { input: 3, output: 15 },
-  "claude-sonnet-4-6": { input: 3, output: 15 },
-  "claude-haiku-4-5": { input: 1, output: 5 },
-};
-
-function estimateCostUsd(model: string, inputTokens: number, outputTokens: number): number | null {
-  const rate = MODEL_PRICING_PER_MILLION[model];
-  if (!rate) return null;
-  return (inputTokens * rate.input + outputTokens * rate.output) / 1_000_000;
+  return { route: "actionable_operation", usesModel: true, understanding: null, fallback: fresh };
 }
 
 /** Structured, dev-facing observability only — never returned to the client
  *  (understand()'s return value is just the Understanding). Matches the
  *  product's own log-line format so these are easy to grep/aggregate. */
 function logRouterDecision(routed: RouteResult) {
-  const lines = [`[AskPayAI Router]`, `route=${routed.route}`, `anthropic=${routed.anthropic}`];
+  const lines = [`[AskPayAI Router]`, `route=${routed.route}`, `usesModel=${routed.usesModel}`];
   const kind = (routed.understanding ?? routed.fallback).kind;
   if (kind !== "chat" && kind !== "unclear" && kind !== "unsupported") lines.push(`intent=${kind}`);
   console.log(lines.join("\n"));
@@ -1355,9 +1333,9 @@ export async function understand(
 ): Promise<Understanding> {
   const routed = await routeRequest(text, pending, history);
   logRouterDecision(routed);
-  if (!routed.anthropic) return routed.understanding!;
+  if (!routed.usesModel) return routed.understanding!;
 
-  if (!process.env.ANTHROPIC_API_KEY) return routed.fallback;
+  if (!modelConfigured()) return routed.fallback;
   try {
     return reconcileSchedule(await understandWithLLM(text, history, pending, routed.fallback), routed.fallback);
   } catch {

@@ -30,7 +30,7 @@ type CreateFn = (...args: unknown[]) => unknown;
 let mockCreate: ReturnType<typeof vi.fn<CreateFn>>;
 
 vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn().mockImplementation(function AnthropicMock() {
+  default: vi.fn().mockImplementation(function ModelMock() {
     return { messages: { create: (...args: unknown[]) => mockCreate(...args) } };
   }),
 }));
@@ -56,7 +56,7 @@ describe("understand — LLM path", () => {
     const { understand } = await import("@/lib/ask/intent/classify");
     const pending = { kind: "swap" as const, outcome: "incomplete" as const, slots: { fromAsset: "USDC", toAsset: "MON", amount: null }, question: "How much USDC?" };
     // A bare number here would be resolved locally by the router (see the
-    // "deterministic follow-ups skip Anthropic entirely" describe block
+    // "deterministic follow-ups skip the model entirely" describe block
     // below) — this phrasing is deliberately not a bare value the local
     // merge logic recognizes, so it still exercises the real LLM request.
     await understand("a bit more than usual", [{ role: "user", content: "I want to swap some USDC." }, { role: "assistant", content: "How much USDC would you like to swap, and what token would you like to receive?" }], pending);
@@ -167,7 +167,7 @@ describe("understand — LLM path", () => {
    * The exact production report this fixes: viewing an arbitrary token's
    * card names it by symbol in the reply text ("MONCAT — ..."), so that
    * symbol is now sitting in the visible conversation history. Clicking
-   * "Buy this token" is a FRESH trade request (always a real Anthropic
+   * "Buy this token" is a FRESH trade request (always a real model
    * read — see routeRequest's own rule), and the model can reasonably read
    * "MONCAT" back out of that history and fill toAsset with the bare
    * symbol itself, rather than leaving it null the way it would for a

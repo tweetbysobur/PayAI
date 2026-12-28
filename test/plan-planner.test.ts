@@ -489,7 +489,7 @@ describe("plan safety", () => {
       const src = readFileSync(join(process.cwd(), f), "utf8");
       const imports = [...src.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]);
       for (const i of imports) expect(["server-only", "node:crypto", "viem", "@/lib/sdk/fees", "@/lib/sdk/types", "./errors", "./validate", "./types", "./planner"], `${f} imports ${i}`).toContain(i);
-      for (const bad of ["signTransaction", "signMessage", "signTypedData", ".sign(", "sendTransaction", "sendRawTransaction", "writeContract", "privateKey", "fetch(", "createWalletClient", "createPublicClient", "readContract", "redis", "kv.", "anthropic", "openai", "Date.now", "Math.random"]) {
+      for (const bad of ["signTransaction", "signMessage", "signTypedData", ".sign(", "sendTransaction", "sendRawTransaction", "writeContract", "privateKey", "fetch(", "createWalletClient", "createPublicClient", "readContract", "redis", "kv.", "anthropic", "ai/model", "openai", "Date.now", "Math.random"]) {
         expect(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").includes(bad), `${f} contains ${bad}`).toBe(false);
       }
     }

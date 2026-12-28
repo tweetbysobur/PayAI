@@ -12,7 +12,7 @@
  * nothing here can prepare, approve or execute a transaction.
  */
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { modelClient, modelConfigured, visionModel, type ModelClient, type ModelTool, type ModelToolCall } from "@/lib/ai/model";
 import jsQR from "jsqr";
 import sharp from "sharp";
 import { checkDimensions, MAX_IMAGE_PIXELS, type AcceptedImageType } from "./upload";
@@ -55,7 +55,7 @@ Rules:
 - addresses: every wallet address or .nad name visible anywhere in the image.
 - Do not decode QR codes; they are read separately.`;
 
-const TOOL: Anthropic.Tool = {
+const TOOL: ModelTool = {
   name: "submit_reading",
   description: "Report the payment-relevant content visible in the image.",
   input_schema: {
@@ -120,14 +120,14 @@ export function coerceExtraction(raw: unknown): ImageExtraction {
   return { kind, actions, addresses, invoice: kind === "invoice" || invoice?.total ? invoice : null, suspicious: r.suspicious === true };
 }
 
-export type VisionClient = Pick<Anthropic, "messages">;
+export type VisionClient = Pick<ModelClient, "messages">;
 
 /** The model's reading, or null when no model is configured. Throws on a
  *  failed call (the route turns that into a retryable error). */
 export async function extractFromImage(bytes: Uint8Array, type: AcceptedImageType, client?: VisionClient): Promise<ImageExtraction | null> {
-  if (!client && !process.env.ANTHROPIC_API_KEY) return null;
-  const c = client ?? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const model = process.env.VERIPAYAI_VISION_MODEL || process.env.VERIPAYAI_MODEL || "claude-sonnet-5";
+  if (!client && !modelConfigured()) return null;
+  const c = client ?? modelClient();
+  const model = visionModel();
   const msg = await c.messages.create({
     model,
     max_tokens: 1024,
@@ -142,6 +142,6 @@ export async function extractFromImage(bytes: Uint8Array, type: AcceptedImageTyp
       ],
     }],
   });
-  const tool = msg.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+  const tool = msg.content.find((b): b is ModelToolCall => b.type === "tool_use");
   return coerceExtraction(tool?.input ?? null);
 }

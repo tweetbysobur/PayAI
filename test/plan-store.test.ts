@@ -955,7 +955,7 @@ describe("integration with Stage 1 and no execution", () => {
       for (const m of src.matchAll(/from\s+"([^"]+)"/g)) expect(ok, `${f} imports ${m[1]}`).toContain(m[1]);
       const code_ = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       for (const bad of ["signTransaction", "signMessage", "sendTransaction", "sendRawTransaction", "writeContract", "privateKey", "createWalletClient",
-        "encodeFunctionData", "fetch(", "anthropic", "openai", ".parseResult(", ".del("]) {
+        "encodeFunctionData", "fetch(", "anthropic", "ai/model", "openai", ".parseResult(", ".del("]) {
         expect(code_.includes(bad), `${f} contains ${bad}`).toBe(false);
       }
       // No action quote/build call (planKeys.quote is the key builder).

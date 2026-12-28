@@ -261,7 +261,7 @@ function titleFromIntent(intent: Operation["intent"]): string | null {
 }
 
 /**
- * Deterministic conversation title — no Anthropic call, no fixed template.
+ * Deterministic conversation title — no model call, no fixed template.
  * Scans from the START of the conversation for the first operation card
  * whose Intent kind has a natural phrasing (see titleFromIntent); once one
  * exists, this always finds the SAME one on every later call (it never

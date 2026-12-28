@@ -95,7 +95,7 @@ describe("P1.3 — Ask PayAI conversation history", () => {
     expect(swapTitle).toBe("Swap MON for USDC");
     expect(chatTitle).toBe("What can you do?");
     expect(paymentTitle).not.toBe(swapTitle);
-    // Deterministic: same input, same output, every time — no Anthropic call involved.
+    // Deterministic: same input, same output, every time — no model call involved.
     expect(deriveConversationTitle([assistantMsg("a1", "ok", 1, { id: "op1", intent: READY_PAYMENT_INTENT, status: "ready" })])).toBe(paymentTitle);
   });
 

@@ -26,7 +26,7 @@ describe("several recipients are refused, never silently reduced to one", () => 
     expect((u as { reply: string }).reply).toMatch(/Nothing was prepared/);
     // And the router hands it to that answer, not to a payment preview or the model.
     const r = await routeRequest(t, null);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding).toMatchObject({ outcome: "unsupported", capability: "multiple_recipients" });
   });
 });

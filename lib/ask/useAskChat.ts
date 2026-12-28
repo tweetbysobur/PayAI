@@ -140,7 +140,7 @@ export function isQuoteStale(quotedAt: number, now: number = Date.now()): boolea
 //
 // "How much did I get?", "what's the price now?", "can I sell what I just
 // bought?" are all answerable from context PayAI already has, without a
-// fresh Anthropic call to interpret them — matching classify.ts's own
+// fresh model call to interpret them — matching classify.ts's own
 // deterministic-first principle (see AFFIRMATION_RE/TOKEN_FOLLOWUP_RE)
 // rather than spending a model call on something a regex + the existing
 // real data already resolves. A message that doesn't match any of these,
@@ -208,7 +208,7 @@ export function postBuyHoldingAddress(result: Operation): string | null {
 }
 
 /** Same shape as classify.ts's own EVM_ADDRESS_RE, duplicated (not imported)
- *  deliberately: classify.ts pulls in the Anthropic SDK and other
+ *  deliberately: classify.ts pulls in the model SDK and other
  *  server-only weight this client bundle shouldn't carry just for one
  *  regex. Used only to pick a more specific loading label — never to
  *  change what gets sent or how it's classified server-side. */
@@ -219,7 +219,7 @@ const CLIENT_EVM_ADDRESS_RE = /0x[a-fA-F0-9]{40}/;
  *  matter what's actually happening underneath it, and a bare "Loading…"
  *  doesn't tell the user PayAI even understood the shape of the request.
  *  Each regex here is a light, best-effort, DISPLAY-ONLY guess — never
- *  imported from classify.ts's own (server-only, Anthropic-importing)
+ *  imported from classify.ts's own (server-only, model-importing)
  *  detectors, and never a substitute for the real classification that
  *  follows. Order matters: checked most-specific-first so e.g. "sell my
  *  MON" (a trade signal) doesn't fall through to the payment guess just
@@ -517,7 +517,7 @@ export function useAskChat(options?: { persist?: boolean }) {
 
   /** Re-quotes a swap whose preview has gone stale — built entirely from the
    *  expired card's own already-known pair/amount, so this never needs a
-   *  fresh Anthropic call just to ask for the exact same thing again. */
+   *  fresh model call just to ask for the exact same thing again. */
   async function requoteExpiredSwap(intent: Extract<Operation["intent"], { kind: "swap" }>) {
     const startContext = captureContext();
     const notice: AskMessage = { id: nextId("msg"), role: "assistant", content: "That quote has expired. I'll get you a fresh quote.", createdAt: Date.now() };
@@ -530,7 +530,7 @@ export function useAskChat(options?: { persist?: boolean }) {
 
   /** Re-quotes a trade whose preview has gone stale — built entirely from
    *  the expired card's own already-known action/pair/amount, so this never
-   *  needs a fresh Anthropic call just to ask for the exact same thing
+   *  needs a fresh model call just to ask for the exact same thing
    *  again. Mirrors requoteExpiredSwap above. */
   async function requoteExpiredTrade(intent: Extract<Operation["intent"], { kind: "trade_preview" }>) {
     const startContext = captureContext();
@@ -550,7 +550,7 @@ export function useAskChat(options?: { persist?: boolean }) {
   }
 
   /** "How much did I get?" — answered directly from the confirmed trade's
-   *  own real spend/receive amounts. No fetch, no Anthropic: the numbers are
+   *  own real spend/receive amounts. No fetch, no model call: the numbers are
    *  already sitting in the card that's on screen. */
   async function answerTradeResult(userMsg: AskMessage) {
     setMessages((m) => [...m, userMsg]);
@@ -616,7 +616,7 @@ export function useAskChat(options?: { persist?: boolean }) {
    *  real value in $ and MON — without the user having to ask or re-paste
    *  the contract address. Reuses the EXACT same token-intelligence lookup a
    *  pasted CA already dispatches through (a real /api/ask/token read, never
-   *  a fresh Anthropic call — token_lookup is always deterministically
+   *  a fresh model call — token_lookup is always deterministically
    *  routed, see classify.ts's own detectTokenLookup) and only ever reads;
    *  it never signs or executes anything, so this is purely a response-layer
    *  addition, not a second execution path. */
@@ -952,7 +952,7 @@ export function useAskChat(options?: { persist?: boolean }) {
       // A quote's price is only as good as how recently it was fetched —
       // confirming long after it was shown could sign into a materially
       // different price than what was previewed. Never execute a stale
-      // quote; get a fresh one instead (no Anthropic call needed — the
+      // quote; get a fresh one instead (no model call needed — the
       // pair/amount are already known from the stale card itself).
       if (isQuoteStale(op.intent.execution.quotedAt)) {
         setOp({ ...op, status: "error", error: { message: "That quote has expired.", code: "QUOTE_EXPIRED" } });
@@ -972,7 +972,7 @@ export function useAskChat(options?: { persist?: boolean }) {
         return;
       }
       // Same reasoning as swap above: never execute a stale quote — get a
-      // fresh one instead (no Anthropic call needed, the trade's own
+      // fresh one instead (no model call needed, the trade's own
       // already-known fields are enough).
       if (isQuoteStale(op.intent.data.quotedAt)) {
         setOp({ ...op, status: "error", error: { message: "That quote has expired.", code: "QUOTE_EXPIRED" } });

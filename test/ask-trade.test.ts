@@ -21,7 +21,7 @@ describe("router — a trade of the looked-up token follows the deterministic tr
   for (const text of deterministic) {
     it(`"${text}" (with token context) is a trade answered without a model call`, async () => {
       const r = await routeRequest(text, CONTEXT);
-      expect(r.anthropic).toBe(false);
+      expect(r.usesModel).toBe(false);
       expect(r.fallback.kind).toBe("trade");
     });
   }
@@ -29,7 +29,7 @@ describe("router — a trade of the looked-up token follows the deterministic tr
   for (const text of ["How much of this token can I get for 100 USDC?", "Sell 20 MON for USDC."]) {
     it(`"${text}" (with token context) still gets a real model pass`, async () => {
       const r = await routeRequest(text, CONTEXT);
-      expect(r.anthropic).toBe(true);
+      expect(r.usesModel).toBe(true);
       expect(r.fallback.kind).toBe("trade");
     });
   }
@@ -49,7 +49,7 @@ describe("router — REGRESSION: 'swap X into this' never falls through to detec
 describe("router — existing Smart Swap flow is completely unaffected", () => {
   it("'Swap 20 USDC to MON' (no pronoun, no context) still resolves as the existing swap kind", async () => {
     const r = await routeRequest("Swap 20 USDC to MON", null);
-    expect(r.anthropic).toBe(true); // fresh money-moving intent, same as before
+    expect(r.usesModel).toBe(true); // fresh money-moving intent, same as before
     expect(r.fallback.kind).toBe("swap");
     if (r.fallback.outcome === "complete" || r.fallback.outcome === "incomplete") {
       expect(r.fallback.slots.fromAsset).toBe("USDC");
@@ -82,11 +82,11 @@ describe("router — token context from a previous message resolves 'this'/'it'"
     // counter-asset default has to fill it. This is the exact two-message
     // flow the product promises ("show me this token" -> "buy $20 of it").
     //
-    // A FRESH trade still routes to Anthropic (route "actionable_operation")
+    // A FRESH trade still routes to the model (route "actionable_operation")
     // — it is a money-moving request, so it gets a real semantic read rather
     // than a keyword shortcut, exactly like send_payment/swap. What matters
     // here is that the context token is resolved into the slots either way:
-    // applyTradeContext runs in coerce() on the Anthropic path too, so this
+    // applyTradeContext runs in coerce() on the model path too, so this
     // fallback is also what ships if the API key is absent or the call fails.
     const r = await routeRequest("buy $20 of it", CONTEXT);
     expect(r.route).toBe("actionable_operation");
@@ -149,7 +149,7 @@ describe("router — token context from a previous message resolves 'this'/'it'"
 });
 
 describe("router — missing-field questions ask only for what's actually missing, deterministically", () => {
-  it("'Buy this token.' (no amount) asks how much, no Anthropic call needed to recognize incompleteness", async () => {
+  it("'Buy this token.' (no amount) asks how much, no model call needed to recognize incompleteness", async () => {
     const r = await routeRequest("Buy this token.", CONTEXT);
     if (r.fallback.kind === "trade" && r.fallback.outcome === "incomplete") {
       expect(r.fallback.question).toMatch(/how much/i);
@@ -158,10 +158,10 @@ describe("router — missing-field questions ask only for what's actually missin
     }
   });
 
-  it("an incomplete trade pending, answered with '50 USDC', completes deterministically (no Anthropic)", async () => {
+  it("an incomplete trade pending, answered with '50 USDC', completes deterministically (no model call)", async () => {
     const pending: Understanding = { kind: "trade", outcome: "incomplete", slots: { tradeAction: "buy", amount: null, amountType: null, fromAsset: null, toAsset: TOKEN }, question: "How much would you like to spend?" };
     const r = await routeRequest("50 USDC", pending);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("trade");
     if (r.understanding?.kind === "trade" && r.understanding.outcome === "complete") {
       expect(r.understanding.slots.amount).toBe("50");
@@ -174,7 +174,7 @@ describe("router — missing-field questions ask only for what's actually missin
   it("a bare 'buy' or 'sell' answers a pending action question deterministically", async () => {
     const pending: Understanding = { kind: "trade", outcome: "incomplete", slots: { tradeAction: null, amount: "50", amountType: "exact_input", fromAsset: "USDC", toAsset: TOKEN }, question: "Would you like to buy or sell?" };
     const r = await routeRequest("buy", pending);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("trade");
     if (r.understanding?.kind === "trade" && r.understanding.outcome === "complete") {
       expect(r.understanding.slots.tradeAction).toBe("buy");
@@ -182,12 +182,12 @@ describe("router — missing-field questions ask only for what's actually missin
   });
 });
 
-describe("router — corrections on an already-previewed trade are resolved deterministically (no Anthropic)", () => {
+describe("router — corrections on an already-previewed trade are resolved deterministically (no model call)", () => {
   const previewed: Understanding = { kind: "trade", outcome: "complete", slots: { tradeAction: "buy", amount: "50", amountType: "exact_input", fromAsset: "USDC", toAsset: TOKEN } };
 
   it("'Actually make it 100.' updates only the amount", async () => {
     const r = await routeRequest("Actually make it 100.", previewed);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     if (r.understanding?.kind === "trade" && r.understanding.outcome === "complete") {
       expect(r.understanding.slots.amount).toBe("100");
       expect(r.understanding.slots.fromAsset).toBe("USDC");
@@ -199,7 +199,7 @@ describe("router — corrections on an already-previewed trade are resolved dete
 
   it("'Actually use MON instead.' on a BUY corrects the INPUT (fromAsset) -- the output is anchored by context", async () => {
     const r = await routeRequest("Actually use MON instead.", previewed);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     if (r.understanding?.kind === "trade" && r.understanding.outcome === "complete") {
       expect(r.understanding.slots.fromAsset).toBe("MON");
       expect(r.understanding.slots.toAsset).toBe(TOKEN); // unchanged
@@ -221,7 +221,7 @@ describe("router — corrections on an already-previewed trade are resolved dete
 
   it("'Sell instead.' flips the action and swaps the two sides, dropping the now-ambiguous amount", async () => {
     const r = await routeRequest("Sell instead.", previewed);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("trade");
     if (r.understanding?.kind === "trade" && r.understanding.outcome === "incomplete") {
       expect(r.understanding.slots.tradeAction).toBe("sell");
@@ -369,7 +369,7 @@ describe("a trade never puts the same asset on both sides", () => {
    * then defaulted the receiving side to USDC too. The result looked complete
    * and was unroutable — an ordinary sell came back "no route found".
    *
-   * This runs on Anthropic's output as well as the key-free fallback, so it
+   * This runs on the model's output as well as the key-free fallback, so it
    * was reachable in production, not just offline.
    */
   const SELLS = ["sell half my USDC", "sell all my USDC", "sell 100 USDC"];

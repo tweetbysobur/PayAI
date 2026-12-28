@@ -62,7 +62,7 @@ PayAI AI Engine ─────────► Intent Parser
 
 - **Next.js (App Router) + TypeScript + Tailwind** — app, dashboard, and API routes.
 - **viem** — Monad wallet abstraction, transaction building, and settlement.
-- **Anthropic language model** — optional fallback for the intent engine (natural-language → structured payment).
+- **language model** — optional fallback for the intent engine (natural-language → structured payment).
 - **Solidity (Monad Mainnet)** — `PaymentExecutor` + registry contracts for on-chain
   settlement, idempotent execution, and per-tx/daily/merchant spend limits.
 

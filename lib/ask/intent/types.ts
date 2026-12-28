@@ -28,7 +28,7 @@ export const ASK_INTENT_KINDS = [
   // Token intelligence — read-only lookup of an ARBITRARY Monad contract
   // address (not necessarily one PayAI's own wallet holds). Detected purely
   // deterministically (an EVM address in the message) — see classify.ts's
-  // detectTokenLookup() — never by asking Anthropic to spot an address.
+  // detectTokenLookup() — never by asking the model to spot an address.
   "token_lookup",
   // Trade intent + quote preview (Step 3) — STILL read-only/pre-execution:
   // this only ever produces a real quote and a preview card, never a
@@ -42,7 +42,7 @@ export const ASK_INTENT_KINDS = [
   // structured inputs. This kind has the LOWEST priority of all: it is only
   // ever produced by the deterministic detector in classify.ts AFTER every
   // curated detector above has declined, so a curated intent always wins.
-  // Deliberately NOT part of the Anthropic classifier's schema (see
+  // Deliberately NOT part of the model classifier's schema (see
   // CLASSIFY_KINDS in classify.ts) — the model can never emit it; only the
   // deterministic, registry-gated detector can. Everything it produces is
   // re-validated against the reviewed registry + Phase 1 validators before

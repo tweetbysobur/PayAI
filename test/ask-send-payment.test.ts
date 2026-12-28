@@ -128,7 +128,7 @@ describe("send_payment — respondToSendPayment (preview only, never executes)",
     }
   });
 
-  it("sends skipLLMRefinement so /api/agent never spends a second Anthropic call re-parsing text Ask PayAI's own semantic layer already classified", async () => {
+  it("sends skipLLMRefinement so /api/agent never spends a second model call re-parsing text Ask PayAI's own semantic layer already classified", async () => {
     const { calls, restore } = mockFetch(() => ({
       decision: "ready_to_sign",
       intent: { action: "send_payment", amount: 50, token: "USDC", recipient: ADDR, purpose: null, network: "monad", summary: "Send 50 USDC", confidence: 1 },

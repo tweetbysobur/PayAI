@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * parseIntent()'s skipLLM option — the second half of the double-Anthropic-
+ * parseIntent()'s skipLLM option — the second half of the double-model-
  * call fix. Ask PayAI's own dispatch functions (see
  * lib/ask/sendPayment/orchestrator.ts) send text they've already run through
- * a real Anthropic classification once (classify.ts); without skipLLM,
- * /api/agent's own parseIntent() would spend a SECOND Anthropic call
+ * a real model classification once (classify.ts); without skipLLM,
+ * /api/agent's own parseIntent() would spend a SECOND model call
  * refining that already-precise, machine-generated text for no benefit.
  */
 
@@ -13,7 +13,7 @@ type CreateFn = (...args: unknown[]) => unknown;
 let mockCreate: ReturnType<typeof vi.fn<CreateFn>>;
 
 vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn().mockImplementation(function AnthropicMock() {
+  default: vi.fn().mockImplementation(function ModelMock() {
     return { messages: { create: (...args: unknown[]) => mockCreate(...args) } };
   }),
 }));
@@ -30,7 +30,7 @@ describe("parseIntent — skipLLM option", () => {
     process.env.ANTHROPIC_API_KEY = ORIGINAL_KEY;
   });
 
-  it("skipLLM:true never calls Anthropic even though a key is configured", async () => {
+  it("skipLLM:true never calls the model even though a key is configured", async () => {
     const { parseIntent } = await import("@/lib/agent/brain");
     const { intent, source } = await parseIntent("Send 50 USDC to 0x1234567890abcdef1234567890abcdef12345678", { skipLLM: true });
     expect(mockCreate).not.toHaveBeenCalled();

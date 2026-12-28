@@ -94,7 +94,7 @@ function canonicalLog(token: string, recipients: readonly string[], amounts: rea
 async function prepare(text: string) {
   const { routeRequest } = await import("@/lib/ask/intent/classify");
   const routed = await routeRequest(text, null);
-  expect(routed.anthropic).toBe(false);
+  expect(routed.usesModel).toBe(false);
   const u = routed.understanding!;
   if (u.outcome !== "complete" || u.kind !== "protocol_action") throw new Error(`expected a split: ${JSON.stringify(u)}`);
   const inputs = u.slots.actionInputs!;

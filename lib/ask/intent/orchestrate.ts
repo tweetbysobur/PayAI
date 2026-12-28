@@ -973,7 +973,7 @@ function tokenIntelligenceCard(address: string, status: "wallet" | "unknown_cont
 
 /** The generic "what did we find" summary — used whenever the follow-up
  *  wasn't asking about one specific pair or amount. Deliberately simple and
- *  deterministic (no Anthropic call): the card itself shows every field, so
+ *  deterministic (no model call): the card itself shows every field, so
  *  this is just an honest one-line summary, never a guess at which specific
  *  thing the user was asking about. */
 function tokenLookupLead(data: TokenData): string {
@@ -1067,7 +1067,7 @@ function tradePreviewCard(data: TradePreviewData, request: TradeRequest | null):
   return { intent, operation };
 }
 
-/** Deliberately simple and deterministic (no Anthropic call) -- every field
+/** Deliberately simple and deterministic (no model call) -- every field
  *  on the card itself is the real quote; this is just the one-line summary
  *  above it. */
 function tradePreviewLead(data: TradePreviewData): string {

@@ -6,7 +6,7 @@ import type { Understanding } from "@/lib/ask/intent/types";
 const TOKEN = "0xaaaabbbbccccddddeeeeffff0000111122223333";
 const RECIPIENT = "0x1234567890abcdef1234567890abcdef12345678";
 
-describe("router — token address detection never calls Anthropic", () => {
+describe("router — token address detection never calls the model", () => {
   const cases = [
     TOKEN,
     `What is this token? ${TOKEN}`,
@@ -17,7 +17,7 @@ describe("router — token address detection never calls Anthropic", () => {
   for (const text of cases) {
     it(`"${text}"`, async () => {
       const r = await routeRequest(text, null);
-      expect(r.anthropic).toBe(false);
+      expect(r.usesModel).toBe(false);
       expect(r.understanding).not.toBeNull();
       expect(r.understanding?.kind).toBe("token_lookup");
       if (r.understanding?.kind === "token_lookup" && r.understanding.outcome === "complete") {
@@ -28,7 +28,7 @@ describe("router — token address detection never calls Anthropic", () => {
 
   it("no fixed command is required -- any natural phrasing containing the address works", async () => {
     const r = await routeRequest(`yo can you tell me anything about ${TOKEN} real quick`, null);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("token_lookup");
   });
 });
@@ -75,9 +75,9 @@ describe("router — conversation context: a follow-up about 'the token' resolve
   const pending: Understanding = { kind: "token_lookup", outcome: "complete", slots: { tokenAddress: TOKEN } };
 
   for (const text of ["What's the price?", "is it tradable", "what's the total supply", "any liquidity?"]) {
-    it(`"${text}" merges into the SAME token, no Anthropic call`, async () => {
+    it(`"${text}" merges into the SAME token, no model call`, async () => {
       const r = await routeRequest(text, pending);
-      expect(r.anthropic).toBe(false);
+      expect(r.usesModel).toBe(false);
       expect(r.route).toBe("follow_up");
       expect(r.understanding?.kind).toBe("token_lookup");
       if (r.understanding?.kind === "token_lookup" && r.understanding.outcome === "complete") {
@@ -104,9 +104,9 @@ describe("router — conversation context: a follow-up about 'the token' resolve
 describe("router — natural-language market follow-ups (pair + amount questions)", () => {
   const pending: Understanding = { kind: "token_lookup", outcome: "complete", slots: { tokenAddress: TOKEN } };
 
-  it("'Can I trade it with USDC?' captures the specific asset asked about, no Anthropic call", async () => {
+  it("'Can I trade it with USDC?' captures the specific asset asked about, no model call", async () => {
     const r = await routeRequest("Can I trade it with USDC?", pending);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("token_lookup");
     if (r.understanding?.kind === "token_lookup" && r.understanding.outcome === "complete") {
       expect(r.understanding.slots.tokenAddress).toBe(TOKEN);
@@ -121,9 +121,9 @@ describe("router — natural-language market follow-ups (pair + amount questions
     }
   });
 
-  it("'How much would I get for 50?' captures the amount, no Anthropic call", async () => {
+  it("'How much would I get for 50?' captures the amount, no model call", async () => {
     const r = await routeRequest("How much would I get for 50?", pending);
-    expect(r.anthropic).toBe(false);
+    expect(r.usesModel).toBe(false);
     expect(r.understanding?.kind).toBe("token_lookup");
     if (r.understanding?.kind === "token_lookup" && r.understanding.outcome === "complete") {
       expect(r.understanding.slots.amount).toBe("50");

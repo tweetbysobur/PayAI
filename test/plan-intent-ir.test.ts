@@ -460,7 +460,7 @@ describe("no execution", () => {
     const dir = new URL("../lib/plan/", import.meta.url);
     // Call-shaped, so the validator's own list of REFUSED keys ("privateKey",
     // "signature", …) doesn't count as using them.
-    const forbidden = ["sendTransaction(", "writeContract(", "readContract(", "createWalletClient", "getPublicClient(", "privateKeyToAccount", "signTransaction(", "new Anthropic", "fetch(", "resolveRecipientInput(", "resolveDomain("];
+    const forbidden = ["sendTransaction(", "writeContract(", "readContract(", "createWalletClient", "getPublicClient(", "privateKeyToAccount", "signTransaction(", "new Anthropic", "modelClient(", "ai/model", "fetch(", "resolveRecipientInput(", "resolveDomain("];
     // The Plan Service (Stage 3B) is the one deliberate orchestration boundary
     // that resolves .nad/payee recipients server-side to pin them; every other
     // primitive stays forbidden there too.

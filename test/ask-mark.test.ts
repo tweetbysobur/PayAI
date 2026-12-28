@@ -76,7 +76,7 @@ describe("every shortcut label is actually understood, not just nice copy", () =
   // but classifies as `unclear` is a dead end on the product's first screen —
   // which is exactly what "Swap tokens" turned out to be. These run the real
   // classifier with no API key, i.e. the WORST case (production reaches
-  // Anthropic for all of these), so passing here means passing everywhere.
+  // the model for all of these), so passing here means passing everywhere.
   const LABELS: [string, string][] = [
     ["Send a payment", "send_payment"],
     ["Trade a token", "trade"],
