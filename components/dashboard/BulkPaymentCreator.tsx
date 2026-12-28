@@ -7,6 +7,8 @@ import { X, CheckCircle2, Upload, ClipboardPaste, Keyboard, Trash2, Plus, AlertT
 import { encodeFunctionData, type Hex } from "viem";
 import { Button, Input } from "@/components/ui";
 import { useToast } from "@/components/Toast";
+import { AutomationsPausedDialog } from "@/components/dashboard/AutomationsPaused";
+import { automationsPaused } from "@/lib/automation/maintenance";
 import { useWalletService as useWallet } from "@/lib/wallet-service/WalletServiceContext";
 import type { WalletState } from "@/lib/wallet/useWallet";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
@@ -138,7 +140,13 @@ export interface BulkPaymentSeed {
   templateCategory?: string;
 }
 
-export function BulkPaymentCreator({ open, seed, onClose, onCreated }: { open: boolean; seed?: BulkPaymentSeed | null; onClose: () => void; onCreated: () => void }) {
+/** Every surface opens the wizard through here, so maintenance stops all of them. */
+export function BulkPaymentCreator(props: Parameters<typeof BulkPaymentCreatorWizard>[0]) {
+  if (automationsPaused()) return props.open ? <AutomationsPausedDialog onClose={props.onClose} /> : null;
+  return <BulkPaymentCreatorWizard {...props} />;
+}
+
+function BulkPaymentCreatorWizard({ open, seed, onClose, onCreated }: { open: boolean; seed?: BulkPaymentSeed | null; onClose: () => void; onCreated: () => void }) {
   const wallet = useWallet();
   const { toast } = useToast();
   const [step, setStep] = useState(1);

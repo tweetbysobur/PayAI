@@ -26,6 +26,8 @@ import { MONAD_EXPLORER } from "@/lib/monad/public";
 import { ReservationRecovery } from "@/components/dashboard/ReservationRecovery";
 import { findTemplate, type TemplateCategory } from "@/lib/automation/templates";
 import { AutomationCreator } from "@/components/dashboard/AutomationCreator";
+import { AutomationsPausedNotice } from "@/components/dashboard/AutomationsPaused";
+import { automationsPaused } from "@/lib/automation/maintenance";
 import { bulkStats, displayStatus } from "@/components/dashboard/AutomationCard";
 // Automation types, helpers, and the creation wizard were extracted verbatim
 // into automationShared / AutomationCreator so Ask PayAI can mount the same
@@ -447,7 +449,7 @@ export default function AutomationsPage() {
       <PageHeader
         title="Automations"
         description="Pay someone on a schedule in USDC or MON. You sign once, and PayAI checks and sends each payment on Monad."
-        actions={wallet.address ? (
+        actions={wallet.address && !automationsPaused() ? (
           <>
             <Button variant="secondary" onClick={() => setBulkOpen(true)} className="inline-flex items-center gap-2 text-sm">
               <Users size={15} aria-hidden /> Bulk payment
@@ -458,6 +460,8 @@ export default function AutomationsPage() {
           </>
         ) : undefined}
       />
+
+      {automationsPaused() && <AutomationsPausedNotice />}
 
       {/* Recoverable reserved funds. Surfaced at the very top, above the
           metrics, because money sitting in the vault after an automation
@@ -535,14 +539,14 @@ export default function AutomationsPage() {
       )}
 
       {!wallet.address ? (
-        <div className="rounded-xl frame bg-panel">
+        <div className="rounded-xl frame bg-panel px-5 sm:px-6">
           <PEmptyState title="Connect your wallet" hint="Automations belong to your wallet. Connect it to see and manage yours." action={{ label: "Connect", href: "/auth" }} />
         </div>
       ) : loading ? (
         <div className="rounded-xl frame bg-panel p-5"><SkeletonRows rows={4} /></div>
       ) : automations.length === 0 && runs.length === 0 ? (
-        <div className="rounded-xl frame bg-panel">
-          <PEmptyState title="No automations yet" hint="Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time." action={{ label: "New automation", onClick: () => openNew() }} />
+        <div className="rounded-xl frame bg-panel px-5 sm:px-6">
+          <PEmptyState title="No automations yet" hint={automationsPaused() ? undefined : "Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time."} action={automationsPaused() ? undefined : { label: "New automation", onClick: () => openNew() }} />
         </div>
       ) : (
         <>
@@ -777,10 +781,10 @@ function AutomationPanel({ a, busy, onAction, onView, onEdit, onDuplicate }: {
       {!finished && !confirming && (
         <div className="mt-5 flex flex-wrap gap-2">
           {a.status === "paused" || a.status === "failed"
-            ? <button type="button" disabled={busy} onClick={() => onAction(a.id, "resume")} className={ghost}>Resume</button>
+            ? !automationsPaused() && <button type="button" disabled={busy} onClick={() => onAction(a.id, "resume")} className={ghost}>Resume</button>
             : <button type="button" disabled={busy} onClick={() => onAction(a.id, "pause")} className={ghost}>Pause</button>}
           {live && <>
-            <button type="button" disabled={busy} onClick={() => onAction(a.id, "execute_now")} className={ghost}>Pay now</button>
+            {!automationsPaused() && <button type="button" disabled={busy} onClick={() => onAction(a.id, "execute_now")} className={ghost}>Pay now</button>}
             <button type="button" disabled={busy} onClick={() => onAction(a.id, "skip_next")} className={ghost}>Skip next</button>
           </>}
           <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={`${ghost} text-danger`}>Cancel</button>

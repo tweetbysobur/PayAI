@@ -12,6 +12,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Automations are switched off in maintenance.ts at times; their tests aren't.
+    env: { PAYAI_TEST_AUTOMATIONS: "on" },
     include: ["test/**/*.test.ts"],
   },
 });

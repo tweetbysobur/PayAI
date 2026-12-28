@@ -1,5 +1,6 @@
 "use client";
 
+import { automationsPaused } from "@/lib/automation/maintenance";
 import { stoppedNotice, STOPPED_LABEL } from "@/lib/hooks/stoppedPayments";
 import { fetchHistory } from "@/lib/hooks/historyFetch";
 import { fetchWalletMoves, mergeByTime } from "@/lib/hooks/walletMoves";
@@ -219,7 +220,7 @@ export default function Dashboard() {
         <h1 id="welcome-title" className="text-2xl font-semibold text-foreground sm:text-3xl">Overview</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Tell PayAI what you want done. You review every action before it runs.</p>
         <div className="mt-4 max-w-3xl">
-          <AskEntry id="intent" hideLabel label="Ask PayAI" placeholder="Pay tobi.nad 25 USDC every Friday" />
+          <AskEntry id="intent" hideLabel label="Ask PayAI" placeholder={automationsPaused() ? "Pay tobi.nad 25 USDC" : "Pay tobi.nad 25 USDC every Friday"} />
         </div>
       </section>
 
@@ -365,10 +366,11 @@ export default function Dashboard() {
         <div className="flex min-w-0 flex-col gap-6">
           <section aria-labelledby="next-title" className="rounded-xl frame bg-panel p-5 sm:p-6">
             <SectionHeader id="next-title" title="Next automations" href="/dashboard/automations" linkLabel="Manage" />
+            {automationsPaused() && <p role="status" className="mt-1 text-sm text-muted-foreground">Paused for maintenance. Nothing scheduled will run for now.</p>}
             {!loaded ? (
               <SkeletonRows rows={2} />
             ) : upcoming.length === 0 ? (
-              <EmptyState compact title="No automations yet" hint="Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time." action={{ label: "Create an automation", href: "/dashboard/automations" }} />
+              <EmptyState compact title="No automations yet" hint={automationsPaused() ? undefined : "Schedule a payment, or a swap between MON and USDC, and PayAI runs it on time."} action={automationsPaused() ? undefined : { label: "Create an automation", href: "/dashboard/automations" }} />
             ) : (
               <ul className="divide-y divide-border">
                 {upcoming.slice(0, 4).map((a) => (

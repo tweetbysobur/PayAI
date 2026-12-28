@@ -5,6 +5,8 @@ import { motion } from "motion/react";
 import { X, Check, ChevronLeft, ChevronRight, FingerprintPattern } from "lucide-react";
 import { encodeFunctionData, parseUnits, type Hex } from "viem";
 import { useToast } from "@/components/Toast";
+import { AutomationsPausedDialog } from "@/components/dashboard/AutomationsPaused";
+import { automationsPaused } from "@/lib/automation/maintenance";
 import { useWalletService as useWallet } from "@/lib/wallet-service/WalletServiceContext";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
 import { useTokenPrices, formatUsd } from "@/lib/hooks/useTokenPrices";
@@ -51,7 +53,13 @@ export function localTimeInput(ms: number): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export function AutomationCreator({ open, seed, inline = false, onClose, onCreated }: { open: boolean; seed?: AutomationSeed | null; inline?: boolean; onClose: () => void; onCreated: (created?: { nextRun: number; cadence: Cadence; amount: number; token: string; recipient: string; domain: string | null }) => void }) {
+/** Every surface opens the wizard through here, so maintenance stops all of them. */
+export function AutomationCreator(props: Parameters<typeof AutomationCreatorWizard>[0]) {
+  if (automationsPaused()) return props.open ? <AutomationsPausedDialog onClose={props.onClose} /> : null;
+  return <AutomationCreatorWizard {...props} />;
+}
+
+function AutomationCreatorWizard({ open, seed, inline = false, onClose, onCreated }: { open: boolean; seed?: AutomationSeed | null; inline?: boolean; onClose: () => void; onCreated: (created?: { nextRun: number; cadence: Cadence; amount: number; token: string; recipient: string; domain: string | null }) => void }) {
   const wallet = useWallet();
   const { toast } = useToast();
   useModalA11y(open && !inline, onClose);

@@ -1,5 +1,6 @@
 "use client";
 
+import { automationsPaused } from "@/lib/automation/maintenance";
 import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
@@ -238,7 +239,7 @@ export function FirstRunSteps({ address, onFinish }: { address: string; onFinish
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center text-primary"><WalletIcon size={19} /></span>
                 <span className="min-w-0 flex-1 text-left">
                   <span className="block text-sm font-semibold text-foreground">Build a custom automation</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">Available now — set your own schedule and amount.</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{automationsPaused() ? "Paused for maintenance right now." : "Available now — set your own schedule and amount."}</span>
                 </span>
                 <ArrowRight size={14} className="shrink-0 text-primary-ink transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>

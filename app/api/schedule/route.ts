@@ -1,3 +1,4 @@
+import { automationsPaused, MAINTENANCE_ERROR } from "@/lib/automation/maintenance";
 import { NextRequest, NextResponse } from "next/server";
 import { agentConfig } from "@/lib/agent/brain";
 import { isAddress, resolvePayee } from "@/lib/payees/directory";
@@ -55,6 +56,7 @@ export async function POST(req: NextRequest) {
   const { rateLimited } = await import("@/lib/platform/ratelimit");
   const limited = await rateLimited(req, "agent");
   if (limited) return limited;
+  if (automationsPaused()) return NextResponse.json({ error: MAINTENANCE_ERROR, maintenance: true }, { status: 503 });
   const denied = authError(req);
   if (denied) return denied;
 

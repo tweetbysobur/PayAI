@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { automationsPaused } from "@/lib/automation/maintenance";
 import { sharedRead } from "@/lib/platform/sharedRead";
 import { checkPaymentEngine, getMode } from "@/lib/payment/engine";
 
@@ -22,7 +23,7 @@ async function readHealth() {
   const { getHeartbeat, isHeartbeatStale } = await import("@/lib/platform/cronHealth");
   const heartbeat = await getHeartbeat();
   const cronStale = isHeartbeatStale(heartbeat);
-  const degraded = (getMode() === "monad" && !paymentEngine.connected) || cronStale;
+  const degraded = (getMode() === "monad" && !paymentEngine.connected) || (cronStale && !automationsPaused());
 
   return {
     service: "payai",
@@ -31,7 +32,7 @@ async function readHealth() {
       engine: paymentEngine.engine,
       connected: paymentEngine.connected,
     },
-    automationScheduler: { status: cronStale ? "stale" : "ok" },
+    automationScheduler: { status: automationsPaused() ? "maintenance" : cronStale ? "stale" : "ok" },
     wallet,
   };
 }

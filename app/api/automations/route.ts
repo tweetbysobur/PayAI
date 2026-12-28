@@ -1,3 +1,4 @@
+import { automationsPaused, MAINTENANCE_ERROR } from "@/lib/automation/maintenance";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyMessage } from "viem";
 import { agentConfig } from "@/lib/agent/brain";
@@ -386,6 +387,7 @@ export async function POST(req: NextRequest) {
   const { rateLimited } = await import("@/lib/platform/ratelimit");
   const limited = await rateLimited(req, "agent");
   if (limited) return limited;
+  if (automationsPaused()) return NextResponse.json({ error: MAINTENANCE_ERROR, maintenance: true }, { status: 503 });
 
   let body: {
     walletAddress?: string; amount?: number; token?: string; tokenAddress?: string; recipient?: string;
@@ -588,6 +590,11 @@ export async function PATCH(req: NextRequest) {
     body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  // Pause, cancel, edit and refund stay available during maintenance.
+  if (automationsPaused() && (body.action === "resume" || body.action === "execute_now")) {
+    return NextResponse.json({ error: MAINTENANCE_ERROR, maintenance: true }, { status: 503 });
   }
 
   const verified = await verifyMutation({

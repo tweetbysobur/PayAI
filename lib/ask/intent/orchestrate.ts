@@ -17,6 +17,7 @@
  */
 "use client";
 
+import { automationsPaused, MAINTENANCE_ERROR } from "@/lib/automation/maintenance";
 import { scheduleRequestText } from "./scheduleText";
 import { roomLead } from "./roomIntent";
 import { friendlyError, type AgentResult } from "@/lib/hooks/useAgentConsole";
@@ -665,6 +666,7 @@ async function dispatchSchedule(
   slots: { amount?: string | null; asset?: string | null; recipient?: string | null; when?: string | null; frequency?: "daily" | "weekly" | "monthly" | null },
   walletAddress: string | null,
 ): Promise<AskMessage> {
+  if (automationsPaused()) return assistantText(MAINTENANCE_ERROR);
   if (!walletAddress) return assistantText("Connect your wallet so I can look up your recipient and set this up.");
   // Carries the schedule the person gave (day/date/phrase) in words the
   // engine reads — see scheduleText.ts for why "every weekly" was a bug.

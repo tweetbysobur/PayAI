@@ -1,3 +1,4 @@
+import { automationsPaused } from "@/lib/automation/maintenance";
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 
@@ -90,6 +91,20 @@ export async function GET(req: NextRequest) {
   const { claimRequest, completeRequest, releaseRequest } = await import("@/lib/platform/idempotency");
   const { recordHeartbeat } = await import("@/lib/platform/cronHealth");
   const startedAt = Date.now();
+
+  // Maintenance: run nothing and remind nobody, but keep returning reserved
+  // funds and keep the heartbeat, so the scheduler isn't mistaken for dead.
+  if (automationsPaused()) {
+    let refundsRetried = 0;
+    try {
+      const { retryPendingRefunds } = await import("@/lib/platform/schedules");
+      refundsRetried = await retryPendingRefunds();
+    } catch (e) {
+      trace("refund_retry_sweep_error", { error: e instanceof Error ? e.message : String(e) });
+    }
+    await recordHeartbeat({ startedAt, finishedAt: Date.now(), dueCount: 0, processed: 0 });
+    return NextResponse.json({ ran: 0, results: [], refundsRetried, maintenance: true });
+  }
 
   // "Upcoming execution" reminders — anything due within the next 24h that
   // hasn't already been reminded for this specific occurrence. Runs before the
