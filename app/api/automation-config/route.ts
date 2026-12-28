@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { sharedRead } from "@/lib/platform/sharedRead";
 
 /**
  * GET /api/automation-config — public on-chain addresses the browser needs to
@@ -10,7 +11,25 @@ import { NextResponse } from "next/server";
  */
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+const feeRead = sharedRead({
+  bucket: "automation-config",
+  ttlMs: 10_000,
+  // Never an old fee: budgets are sized from it.
+  staleMs: 10_000,
+  read: async () => {
+    const { getPaymentExecutor, getAutomationVault } = await import("@/lib/monad/config");
+    const { contractFeeBps } = await import("@/lib/monad/contracts");
+    const executor = getPaymentExecutor();
+    const vault = getAutomationVault();
+    const [executorFeeBps, vaultFeeBps] = await Promise.all([
+      executor ? contractFeeBps(executor).catch(() => null) : Promise.resolve(null),
+      vault ? contractFeeBps(vault).catch(() => null) : Promise.resolve(null),
+    ]);
+    return { executorFeeBps, vaultFeeBps };
+  },
+});
+
+export async function GET(req: NextRequest) {
   const { getPaymentExecutor, getAutomationVault, getWrappedNative, getStablecoin, getChain } = await import("@/lib/monad/config");
   let stable: ReturnType<typeof getStablecoin>;
   try {
@@ -24,13 +43,9 @@ export async function GET() {
   // values). The creator sizes approvals/reservations as amount + this fee on
   // top (lib/payment/feeOnTop.ts). Null when unreadable — the creator then
   // refuses to size a budget rather than guess one.
-  const { contractFeeBps } = await import("@/lib/monad/contracts");
-  const executor = getPaymentExecutor();
-  const vault = getAutomationVault();
-  const [executorFeeBps, vaultFeeBps] = await Promise.all([
-    executor ? contractFeeBps(executor).catch(() => null) : Promise.resolve(null),
-    vault ? contractFeeBps(vault).catch(() => null) : Promise.resolve(null),
-  ]);
+  const { value: fees, limited } = await feeRead(req);
+  if (limited) return limited;
+  const { executorFeeBps, vaultFeeBps } = fees;
   return NextResponse.json({
     executorFeeBps,
     vaultFeeBps,

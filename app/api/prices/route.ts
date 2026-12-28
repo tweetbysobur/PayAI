@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+/** Tokens one caller may have quoted live per minute. */
+const MAX_QUOTED_PER_MINUTE = 160;
+
 /**
  * GET /api/prices?tokens=<addr>:<decimals>,<addr>:<decimals>,...
  *
@@ -39,7 +42,14 @@ export async function GET(req: NextRequest) {
   if (tokens.length === 0) return NextResponse.json({ success: true, prices: {}, quotedIn: "USDC" });
 
   try {
-    const { getUsdPrices } = await import("@/lib/monad/prices");
+    const { getUsdPrices, unpricedCount } = await import("@/lib/monad/prices");
+    // Counted by the tokens that need live quotes, not by request: each one is
+    // six or more RPC calls. A full 80-token portfolio fits twice a minute.
+    const cost = unpricedCount(tokens);
+    if (cost > 0) {
+      const spent = await rateLimited(req, "price-quotes", { max: MAX_QUOTED_PER_MINUTE, windowSec: 60, cost });
+      if (spent) return spent;
+    }
     const prices = await getUsdPrices(tokens);
     return NextResponse.json({ success: true, prices, quotedIn: "USDC", approximate: true });
   } catch {

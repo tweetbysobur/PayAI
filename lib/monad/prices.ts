@@ -96,6 +96,26 @@ function isNative(address: string): boolean {
   return !address || /^0x0+$/.test(address);
 }
 
+/** Entries kept, so random addresses can't grow the cache without end. */
+const MAX_CACHED = 5_000;
+
+function priceKey(address: string, decimals: number): string {
+  return `${(isNative(address) ? WMON : address).toLowerCase()}:${decimals}`;
+}
+
+/** How many of these tokens would need live quotes: neither USDC nor cached. */
+export function unpricedCount(tokens: { address: string; decimals: number }[]): number {
+  const keys = new Set(
+    tokens.filter((t) => t.address.toLowerCase() !== USDC.toLowerCase()).map((t) => priceKey(t.address, t.decimals)),
+  );
+  let n = 0;
+  for (const k of keys) {
+    const hit = cache.get(k);
+    if (!hit || Date.now() - hit.at >= PRICE_TTL_MS) n++;
+  }
+  return n;
+}
+
 /**
  * USD price for ONE unit of `address`, or null when it can't be priced (no
  * pool, wrong network, RPC failure). Null is meaningful and must be surfaced
@@ -111,7 +131,10 @@ export async function getUsdPrice(address: string, decimals: number): Promise<nu
   // wastes an RPC round-trip.
   if (routeAddress.toLowerCase() === USDC.toLowerCase()) return 1;
 
-  const key = routeAddress.toLowerCase();
+  // The quote depends on the decimals, which callers of /api/prices supply. Keyed
+  // by address alone, one request with wrong decimals would replace the price
+  // everyone else sees.
+  const key = priceKey(address, decimals);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < PRICE_TTL_MS) return hit.usd;
 
@@ -181,6 +204,10 @@ export async function getUsdPrice(address: string, decimals: number): Promise<nu
   // a held memecoin shows what it's worth rather than nothing.
   if (usd === null && !isNative(address)) usd = await nadFunUsdPrice(routeAddress, decimals);
 
+  if (cache.size >= MAX_CACHED) {
+    for (const [k, v] of cache) if (Date.now() - v.at >= PRICE_TTL_MS) cache.delete(k);
+    if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value as string);
+  }
   cache.set(key, { usd, at: Date.now() });
   return usd;
 }

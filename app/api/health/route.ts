@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { sharedRead } from "@/lib/platform/sharedRead";
 import { checkPaymentEngine, getMode } from "@/lib/payment/engine";
 
 /**
@@ -7,7 +8,7 @@ import { checkPaymentEngine, getMode } from "@/lib/payment/engine";
  */
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function readHealth() {
   const paymentEngine = await checkPaymentEngine();
   const { getChain } = await import("@/lib/monad/config");
   const chain = getChain();
@@ -23,7 +24,7 @@ export async function GET() {
   const cronStale = isHeartbeatStale(heartbeat);
   const degraded = (getMode() === "monad" && !paymentEngine.connected) || cronStale;
 
-  const res = NextResponse.json({
+  return {
     service: "payai",
     status: degraded ? "degraded" : "ok",
     payment: {
@@ -32,7 +33,15 @@ export async function GET() {
     },
     automationScheduler: { status: cronStale ? "stale" : "ok" },
     wallet,
-  });
+  };
+}
+
+const healthRead = sharedRead({ bucket: "health", ttlMs: 10_000, staleMs: 60_000, read: readHealth });
+
+export async function GET(req: NextRequest) {
+  const { value, limited } = await healthRead(req);
+  if (limited) return limited;
+  const res = NextResponse.json(value);
   res.headers.set("Cache-Control", "public, s-maxage=10, stale-while-revalidate=30");
   return res;
 }

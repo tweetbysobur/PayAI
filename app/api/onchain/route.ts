@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sharedRead } from "@/lib/platform/sharedRead";
 
 /**
  * GET  /api/onchain — on-chain analytics + payment history + merchants, read
@@ -41,9 +42,33 @@ async function withinBudget<T>(name: string, read: Promise<T>, fallback: T, unav
   }
 }
 
-export async function GET() {
+/**
+ * Each read gets its own time budget. A slow or rate-limited RPC used to hold
+ * this request until the platform killed it at 300 s — and the marketing footer
+ * calls this route on every page just for the contract addresses. A read that
+ * runs out of time comes back empty and is listed in `unavailable`; the
+ * addresses never depend on the RPC. Shared, so it can't be repeated per URL.
+ */
+const contractRead = sharedRead({
+  bucket: "onchain-read",
+  ttlMs: 8_000,
+  staleMs: 60_000,
+  read: async () => {
+    const { getOnchainStats, getOnchainPayments, getOnchainMerchants, getOnchainRequests } = await import("@/lib/monad/contracts");
+    const unavailable: string[] = [];
+    const [stats, payments, merchants, requests] = await Promise.all([
+      withinBudget("stats", getOnchainStats(), null, unavailable),
+      withinBudget("payments", getOnchainPayments(25), [], unavailable),
+      withinBudget("merchants", getOnchainMerchants(MAX_LISTED), [], unavailable),
+      withinBudget("requests", getOnchainRequests(MAX_LISTED), [], unavailable),
+    ]);
+    return { stats, payments, merchants, requests, unavailable };
+  },
+});
+
+export async function GET(req: NextRequest) {
   try {
-    const { executorEnabled, getOnchainStats, getOnchainPayments, getOnchainMerchants, getOnchainRequests } =
+    const { executorEnabled } =
       await import("@/lib/monad/contracts");
     const { explorerTx, explorerAddress, getPaymentExecutor, getMerchantRegistry, getPayAIForwarder, getPayAITradeExecutor, getAutomationVault, tradeExecutorEnabled } =
       await import("@/lib/monad/config");
@@ -54,18 +79,9 @@ export async function GET() {
       return res;
     }
 
-    // Each read gets its own time budget. A slow or rate-limited RPC used to
-    // hold this request until the platform killed it at 300 s — and the
-    // marketing footer calls this route on every page just for the contract
-    // addresses. A read that runs out of time comes back empty and is listed
-    // in `unavailable`; the addresses below never depend on the RPC.
-    const unavailable: string[] = [];
-    const [stats, payments, merchants, requests] = await Promise.all([
-      withinBudget("stats", getOnchainStats(), null, unavailable),
-      withinBudget("payments", getOnchainPayments(25), [], unavailable),
-      withinBudget("merchants", getOnchainMerchants().then((m) => m.slice(-MAX_LISTED)), [], unavailable),
-      withinBudget("requests", getOnchainRequests(MAX_LISTED), [], unavailable),
-    ]);
+    const { value: reads, limited } = await contractRead(req);
+    if (limited) return limited;
+    const { stats, payments, merchants, requests, unavailable } = reads;
 
     const res = NextResponse.json({
       configured: true,

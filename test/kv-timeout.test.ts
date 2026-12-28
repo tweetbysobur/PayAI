@@ -49,7 +49,7 @@ describe("KV clients have a per-command deadline", () => {
   it("the rate limiter's client", async () => {
     const { rateLimited } = await import("@/lib/platform/ratelimit");
     const { NextRequest } = await import("next/server");
-    await rateLimited(new NextRequest("https://app.example/api/x", { headers: { "x-real-ip": "1.2.3.4" } }));
+    await rateLimited(new NextRequest("https://app.example/api/x", { method: "POST", headers: { "x-real-ip": "1.2.3.4" } }));
     expectDeadline(configs[0]);
   });
 

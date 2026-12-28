@@ -460,12 +460,15 @@ export interface OnchainMerchant {
   wallet: string; name: string; active: boolean; volume: number; paymentCount: number; registeredAt: number;
 }
 
-export async function getOnchainMerchants(): Promise<OnchainMerchant[]> {
+/** Registered merchants, most recent last. `limit` caps how many are read (one
+ *  RPC call each). */
+export async function getOnchainMerchants(limit = Infinity): Promise<OnchainMerchant[]> {
   const registry = getMerchantRegistry();
   if (!registry) return [];
   const pub = getPublicClient();
   const token = getStablecoin();
-  const addrs = (await pub.readContract({ address: registry, abi: MERCHANT_REGISTRY_ABI, functionName: "allMerchants" })) as readonly `0x${string}`[];
+  const all = (await pub.readContract({ address: registry, abi: MERCHANT_REGISTRY_ABI, functionName: "allMerchants" })) as readonly `0x${string}`[];
+  const addrs = Number.isFinite(limit) ? all.slice(-limit) : all;
   return Promise.all(
     addrs.map(async (w) => {
       const m = (await pub.readContract({ address: registry, abi: MERCHANT_REGISTRY_ABI, functionName: "getMerchant", args: [w] })) as {

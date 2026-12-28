@@ -432,7 +432,9 @@ export interface PlatformActivity {
 export async function getPlatformActivity(): Promise<PlatformActivity> {
   const merchantIds = await listAllMerchantIds();
   const tenantIds = [...new Set([DEMO_TENANT, ...merchantIds])];
-  const txLists = await Promise.all(tenantIds.map((id) => listTx(id)));
+  // Bounded: one read per tenant, and anyone can sign up as a tenant.
+  const { mapBounded } = await import("@/lib/plan/store");
+  const txLists = await mapBounded(tenantIds, 16, (id) => listTx(id));
   const allTxs = txLists.flat().sort((a, b) => b.at - a.at);
 
   const settled = allTxs.filter(isSettled);

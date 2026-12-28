@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { sharedRead } from "@/lib/platform/sharedRead";
 
 /**
  * GET /api/platform-stats — public, unauthenticated platform-wide totals for
@@ -18,10 +19,18 @@ import { NextResponse } from "next/server";
  */
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/** Reads every tenant's records, so it is shared rather than repeated. */
+const activityRead = sharedRead({
+  bucket: "platform-stats",
+  ttlMs: 30_000,
+  staleMs: 10 * 60_000,
+  read: async () => (await import("@/lib/platform/analytics")).getPlatformActivity(),
+});
+
+export async function GET(req: NextRequest) {
   try {
-    const { getPlatformActivity } = await import("@/lib/platform/analytics");
-    const activity = await getPlatformActivity();
+    const { value: activity, limited } = await activityRead(req);
+    if (limited) return limited;
     const res = NextResponse.json(activity);
     // Landing page polling hits this from every visitor — cache briefly at the
     // edge so it's one KV read per window instead of one per request.

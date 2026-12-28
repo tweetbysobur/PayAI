@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
  */
 export async function POST(req: NextRequest) {
   const { rateLimited } = await import("@/lib/platform/ratelimit");
-  const limited = await rateLimited(req, "signup");
+  const limited = await rateLimited(req, "signup", { max: 5, windowSec: 3600 });
   if (limited) return limited;
 
   let body: { name?: string; wallet?: string };

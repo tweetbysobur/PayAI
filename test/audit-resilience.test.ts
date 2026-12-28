@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 import { readFileSync } from "node:fs";
 import { CHUNK_RELOAD_WINDOW_MS, isChunkLoadError, mayAutoReload } from "@/lib/platform/chunkReload";
 
@@ -42,7 +43,7 @@ vi.mock("@/lib/monad/contracts", () => {
     executorEnabled: () => true,
     getOnchainStats: () => (ctl.hang.has("stats") ? never() : Promise.resolve({ payments: 1, volume: 0, approved: 1, rejected: 0, requests: 0 })),
     getOnchainPayments: () => (ctl.hang.has("payments") ? never() : Promise.resolve([])),
-    getOnchainMerchants: () => Promise.resolve(Array.from({ length: 150 }, (_, i) => ({ wallet: `0x${i}`, name: "m", active: true, volume: 0, paymentCount: 0, registeredAt: 0 }))),
+    getOnchainMerchants: (limit = Infinity) => Promise.resolve(Array.from({ length: 150 }, (_, i) => ({ wallet: `0x${i}`, name: "m", active: true, volume: 0, paymentCount: 0, registeredAt: 0 })).slice(-limit)),
     getOnchainRequests: (limit?: number) => { ctl.requestsLimit = limit; return ctl.hang.has("requests") ? never() : Promise.resolve([]); },
   };
 });
@@ -57,14 +58,17 @@ vi.mock("@/lib/monad/config", () => ({
   tradeExecutorEnabled: () => false,
 }));
 
+const req = () => new NextRequest("http://localhost/api/onchain");
+
 describe("GET /api/onchain", () => {
-  afterEach(() => { ctl.hang.clear(); vi.useRealTimers(); });
+  // The route keeps its last read, so each test starts from a fresh module.
+  afterEach(() => { ctl.hang.clear(); vi.useRealTimers(); vi.resetModules(); });
 
   it("answers within the read budget when RPC reads hang, still with the contract addresses", async () => {
     vi.useFakeTimers();
     ctl.hang.add("stats"); ctl.hang.add("requests");
     const { GET } = await import("@/app/api/onchain/route");
-    const p = GET();
+    const p = GET(req());
     await vi.advanceTimersByTimeAsync(10_500);
     const j = await (await p).json();
     expect(j.configured).toBe(true);
@@ -76,7 +80,7 @@ describe("GET /api/onchain", () => {
 
   it("caps invoices and merchants to the most recent 100", async () => {
     const { GET } = await import("@/app/api/onchain/route");
-    const j = await (await GET()).json();
+    const j = await (await GET(req())).json();
     expect(ctl.requestsLimit).toBe(100);
     expect(j.merchants).toHaveLength(100);
     expect(j.unavailable).toBeUndefined();

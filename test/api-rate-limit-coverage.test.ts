@@ -32,16 +32,10 @@ const EXEMPT: Record<string, string> = {
     "Reads/clears the session cookie. No chain reads, no external calls, no DB fan-out — a request costs the same as serving a static file.",
   "cron/run-schedules/route.ts":
     "Gated on a bearer CRON_SECRET and refuses every request without it, which is a strictly tighter limit than any per-IP window. Rate-limiting it by IP would instead risk dropping real scheduled runs.",
-  "health/route.ts":
-    "Liveness probe. Throttling it makes the platform's own monitoring report a false outage.",
-  "automation-config/route.ts":
-    "Returns configured contract addresses read from env. Constant work per request, no chain or DB access.",
   "fees/route.ts":
     "Returns PayAI's configured fee estimates per feature, read from env (labelled not authoritative). Constant work per request, no chain or DB access.",
   "wallet-service/status/route.ts":
     "Reports whether the wallet service is configured. Constant work per request.",
-  "platform-stats/route.ts":
-    "Aggregate platform activity from the store, already cached in the analytics layer. DB-only — no RPC, so no external per-request cost.",
   "analytics/route.ts":
     "Tenant- and sender-scoped store reads. DB-only, bounded by the scoping, and it exposes nothing the caller can't already see about their own wallet.",
   "automation-events/route.ts":
@@ -60,6 +54,9 @@ function routeFiles(dir: string, base = ""): string[] {
   return out;
 }
 
+/** sharedRead limits every request that has to start a read (lib/platform/sharedRead.ts). */
+const LIMITED_BY_SHARED_READ = /sharedRead\(\{/;
+
 const ALL_ROUTES = routeFiles(API_DIR);
 
 describe("every API route either rate-limits or is explicitly exempt", () => {
@@ -69,7 +66,7 @@ describe("every API route either rate-limits or is explicitly exempt", () => {
 
   it.each(ALL_ROUTES)("%s", (route) => {
     const source = readFileSync(join(API_DIR, route), "utf8");
-    if (source.includes("rateLimited(")) return;
+    if (source.includes("rateLimited(") || LIMITED_BY_SHARED_READ.test(source)) return;
     expect(
       EXEMPT[route],
       `${route} does not call rateLimited(). Either add a limit, or add an entry to EXEMPT in this file explaining why serving it unlimited is safe.`,
@@ -81,7 +78,7 @@ describe("every API route either rate-limits or is explicitly exempt", () => {
       expect(ALL_ROUTES, `${route} is exempt but no longer exists`).toContain(route);
       const source = readFileSync(join(API_DIR, route), "utf8");
       expect(
-        source.includes("rateLimited("),
+        source.includes("rateLimited(") || LIMITED_BY_SHARED_READ.test(source),
         `${route} now rate-limits itself -- remove its EXEMPT entry so the list keeps meaning something`,
       ).toBe(false);
       expect(reason.length, `${route}'s exemption needs a real reason, not a placeholder`).toBeGreaterThan(40);
