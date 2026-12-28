@@ -751,7 +751,7 @@ export async function recordRun(
  * "skip" and "actually ran" always agree on what the next occurrence even
  * means; this only differs in that nothing was actually paid.
  */
-export async function skipNextRun(merchantId: string, id: string, opts?: { sender?: string | null }): Promise<ScheduledPayment | null> {
+export async function skipNextRun(merchantId: string, id: string, opts?: { sender?: string | null; maintenance?: boolean }): Promise<ScheduledPayment | null> {
   const row = await getSchedule(id);
   if (!row || row.merchantId !== merchantId) return null;
   if (opts?.sender && (row.sender ?? "").toLowerCase() !== opts.sender.toLowerCase()) return null;
@@ -761,10 +761,13 @@ export async function skipNextRun(merchantId: string, id: string, opts?: { sende
   // Past `now` for the same reason recordRun() does it: landing on a still-due
   // time would have the cron execute the very occurrence the owner just
   // skipped, on its next tick.
-  const { next: nextByCadence } = advanceRunPast(row.nextRun, row.cadence, { count: row.intervalCount, unit: row.intervalUnit }, Date.now(), row.timezone, row.anchorDay);
+  const { next: nextByCadence, skipped: alsoPassed } = advanceRunPast(row.nextRun, row.cadence, { count: row.intervalCount, unit: row.intervalUnit }, Date.now(), row.timezone, row.anchorDay);
   const endedByCount = endCondition.type === "after_count" && row.runsCompleted >= endCondition.totalRuns;
   const endedByDate = endCondition.type === "until_date" && nextByCadence != null && nextByCadence > endCondition.untilMs;
-  const skippedRun = { at: Date.now(), decision: "skipped", detail: "Skipped by the owner — no payment was sent for this occurrence." };
+  const skippedRun = {
+    at: Date.now(), decision: "skipped",
+    detail: opts?.maintenance ? "Skipped: automations were paused for maintenance. No payment was sent." : "Skipped by the owner — no payment was sent for this occurrence.",
+  };
   row.runs = [skippedRun, ...row.runs].slice(0, 50);
 
   if (nextByCadence == null || endedByCount || endedByDate) {
@@ -783,6 +786,18 @@ export async function skipNextRun(merchantId: string, id: string, opts?: { sende
   // every route that can reach one.
   if (row.status === "completed") {
     await refundReservedIfAny(row, "the automation finished its schedule");
+  }
+  if (opts?.maintenance) {
+    const n = alsoPassed + 1;
+    await recordAutomationEvent({
+      merchantId: row.merchantId, automationId: row.id, sender: row.sender, type: "skipped",
+      title: n === 1 ? "A scheduled payment wasn't sent" : `${n} scheduled payments weren't sent`,
+      detail: `${label(row)}: automations were paused for maintenance, so ${n === 1 ? "this payment was" : "these payments were"} skipped. ` +
+        (row.status === "completed" ? "It has no more dates, so it has ended. " : `The next one is ${new Date(row.nextRun).toLocaleString("en-GB", { timeZone: row.timezone || "UTC", dateStyle: "medium", timeStyle: "short" })}. `) +
+        "To pay it anyway, use Send in Payments & Automations.",
+      amount: row.amount, token: row.token,
+    });
+    return row;
   }
   await recordAutomationEvent({
     merchantId: row.merchantId, automationId: row.id, sender: row.sender, type: "skipped",

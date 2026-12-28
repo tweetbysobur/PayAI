@@ -1,4 +1,4 @@
-import { automationsPaused } from "@/lib/automation/maintenance";
+import { automationsPaused, skipDueBefore } from "@/lib/automation/maintenance";
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 
@@ -94,6 +94,27 @@ export async function GET(req: NextRequest) {
 
   // Maintenance: run nothing and remind nobody, but keep returning reserved
   // funds and keep the heartbeat, so the scheduler isn't mistaken for dead.
+  // Payments that came due during maintenance are skipped to their next date.
+  // Claimed like a normal run, so one already being sent is never called unsent.
+  const cutoff = skipDueBefore(startedAt);
+  let skipped = 0;
+  if (cutoff > 0) {
+    const { skipNextRun } = await import("@/lib/platform/schedules");
+    for (const s of (await dueSchedules(cutoff)).filter((d) => d.nextRun <= cutoff)) {
+      if (Date.now() - startedAt > 25_000) break; // the rest on the next tick
+      const requestId = `sch:${s.id}:${s.nextRun}`;
+      if (!(await claimRequest(requestId)).claimed) continue;
+      try {
+        if (await skipNextRun(s.merchantId, s.id, { maintenance: true })) skipped++;
+        await completeRequest(requestId, { outcome: "skipped" });
+      } catch (e) {
+        await releaseRequest(requestId);
+        trace("maintenance_skip_error", { automationId: s.id, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    if (skipped > 0) trace("maintenance_skipped", { skipped });
+  }
+
   if (automationsPaused()) {
     let refundsRetried = 0;
     try {
@@ -103,7 +124,7 @@ export async function GET(req: NextRequest) {
       trace("refund_retry_sweep_error", { error: e instanceof Error ? e.message : String(e) });
     }
     await recordHeartbeat({ startedAt, finishedAt: Date.now(), dueCount: 0, processed: 0 });
-    return NextResponse.json({ ran: 0, results: [], refundsRetried, maintenance: true });
+    return NextResponse.json({ ran: 0, results: [], skipped, refundsRetried, maintenance: true });
   }
 
   // "Upcoming execution" reminders — anything due within the next 24h that
@@ -138,7 +159,8 @@ export async function GET(req: NextRequest) {
 
   // Warm the sanctions list once before screening this batch of due payments.
   await ensureSanctionsLoaded();
-  const due = await dueSchedules();
+  // Never pay one the skip above has not reached yet.
+  const due = (await dueSchedules()).filter((d) => d.nextRun > cutoff);
   const results: { id: string; outcome: string; txHash?: string }[] = [];
   trace("batch_start", { dueCount: due.length, remindedCount: upcoming.length });
 

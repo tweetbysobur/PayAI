@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const ran = vi.hoisted(() => ({ due: 0, executed: 0, refunds: 0, beats: 0 }));
 vi.mock("@/lib/platform/schedules", async (actual) => ({
   ...(await actual<typeof import("@/lib/platform/schedules")>()),
-  dueSchedules: async () => { ran.due++; return []; },
   dueForReminder: async () => { ran.due++; return []; },
   retryPendingRefunds: async () => { ran.refunds++; return 2; },
 }));
@@ -26,6 +25,49 @@ const send = (method: string, path: string, body: unknown) =>
 
 /** While PAUSED is false these don't apply, and the live tests cover the rest. */
 const paused = /const PAUSED: boolean = true;/.test(readFileSync("lib/automation/maintenance.ts", "utf8"));
+
+describe.runIf(paused)("payments that come due during maintenance", () => {
+  const DAY = 86_400_000;
+  const tick = async () => {
+    const { GET } = await import("@/app/api/cron/run-schedules/route");
+    return (await GET(new NextRequest("http://localhost/api/cron/run-schedules", { headers: { authorization: "Bearer s3" } }))).json();
+  };
+  const make = async (cadence: "once" | "daily", overdueBy: number) => {
+    const { createSchedule, getSchedule } = await import("@/lib/platform/schedules");
+    const s = await createSchedule("m-skip", { amount: 5, token: "USDC", recipient: `0x${"1".repeat(40)}`, cadence, startAt: Date.now() + DAY, sender: `0x${"2".repeat(40)}` } as never);
+    const row = (await getSchedule(s.id))!;
+    row.nextRun = Date.now() - overdueBy; // the in-memory store returns the live row
+    return s.id;
+  };
+
+  it("are skipped to the next future date, never sent, and the owner is told", async () => {
+    const { getSchedule } = await import("@/lib/platform/schedules");
+    const { listAutomationEvents } = await import("@/lib/platform/automationEvents");
+    const daily = await make("daily", 2.5 * DAY), once = await make("once", 60_000);
+    expect((await tick()).skipped).toBe(2);
+    const d = (await getSchedule(daily))!, o = (await getSchedule(once))!;
+    expect(d.status).not.toBe("completed");
+    expect(d.nextRun).toBeGreaterThan(Date.now());
+    expect(d.nextRun).toBeLessThanOrEqual(Date.now() + DAY);
+    expect(d.runsCompleted).toBe(0);
+    expect(o.status).toBe("completed");
+    const ev = await listAutomationEvents("m-skip", { sender: null, limit: 20 });
+    expect(ev.find((e) => e.automationId === daily && e.type === "skipped")?.title).toBe("3 scheduled payments weren't sent");
+    expect(ev.find((e) => e.automationId === once && e.type === "skipped")?.detail).toMatch(/it has ended/);
+    expect(ran.executed).toBe(0);
+    expect((await tick()).skipped).toBe(0);
+  });
+
+  it("leaves one alone while its payment may already be going out", async () => {
+    const { getSchedule } = await import("@/lib/platform/schedules");
+    const { claimRequest } = await import("@/lib/platform/idempotency");
+    const id = await make("daily", 60_000);
+    const at = (await getSchedule(id))!.nextRun;
+    await claimRequest(`sch:${id}:${at}`);
+    expect((await tick()).skipped).toBe(0);
+    expect((await getSchedule(id))!.nextRun).toBe(at);
+  });
+});
 
 describe.runIf(paused)("automations during maintenance", () => {
   it("the scheduler runs nothing, but still returns reserved funds and reports in", async () => {
