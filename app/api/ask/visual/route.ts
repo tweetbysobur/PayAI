@@ -32,6 +32,10 @@ export async function POST(req: NextRequest) {
   if (!auth) return fail(401, "wallet_grant_required", "Unlock your wallet to read images in Ask PayAI.");
   const limited = await rateLimited(req, "ask-visual", { max: 10, windowSec: 300, subject: auth.wallet });
   if (limited) return noStore(limited);
+  const { hasHumanPass, humanCheckRequired } = await import("@/lib/captcha/server");
+  if (!(await hasHumanPass(req))) {
+    return noStore(humanCheckRequired("We couldn't confirm this isn't a bot, so the image wasn't read. Type the request instead."));
+  }
 
   const { MAX_IMAGE_BYTES, checkUpload } = await import("@/lib/ask/visual/upload");
   const declared = Number(req.headers.get("content-length") ?? "0");

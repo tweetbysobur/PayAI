@@ -7,6 +7,8 @@ import {
   AlertTriangle, RotateCcw, Receipt, Wallet as WalletIcon,
   Bug, Sparkles, HelpCircle, Mail, CheckCircle2, Clock,
 } from "lucide-react";
+import { CaptchaNote } from "@/components/CaptchaNote";
+import { fetchWithCheck } from "@/lib/captcha/client";
 import { Badge, Button, Card } from "@/components/ui";
 import { useWalletService as useWallet } from "@/lib/wallet-service/WalletServiceContext";
 
@@ -78,7 +80,7 @@ export function SupportPanel() {
     setSubmitting(true);
     setError(null);
     try {
-      const r = await fetch("/api/support", {
+      const r = await fetchWithCheck("/api/support", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           walletAddress: wallet.address, category, description: description.trim(),
@@ -154,6 +156,7 @@ export function SupportPanel() {
               )}
               {error && <p className="text-sm text-danger">{error}</p>}
               <Button onClick={submit} disabled={submitting || !description.trim()}>{submitting ? "Submitting…" : "Submit report"}</Button>
+              <CaptchaNote />
             </motion.div>
           )}
         </Card>

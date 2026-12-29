@@ -1,3 +1,4 @@
+import { captchaOn } from "@/lib/captcha/client";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocsCallout, DocsSection } from "@/components/docs/DocsShell";
@@ -16,6 +17,7 @@ const TOC = [
   { id: "offchain", title: "What we store" },
   { id: "analytics", title: "Analytics" },
   { id: "ai", title: "Ask PayAI" },
+  ...(captchaOn ? [{ id: "recaptcha", title: "Bot check" }] : []),
   { id: "contact", title: "Contact" },
 ];
 
@@ -95,6 +97,18 @@ export default function PrivacyPage() {
           Ask PayAI. See <Link href="/docs/ask">Ask PayAI</Link>.
         </p>
       </DocsSection>
+
+      {captchaOn && (
+        <DocsSection id="recaptcha" title="Bot check">
+          <p>
+            Ask PayAI, support reports and sign-in emails use Google reCAPTCHA to tell people from bots.
+            It sends Google your IP address and browser details, under{" "}
+            <a href="https://policies.google.com/privacy">Google&apos;s Privacy Policy</a> and{" "}
+            <a href="https://policies.google.com/terms">Terms</a>. It runs in a separate frame that
+            can&apos;t reach your wallet.
+          </p>
+        </DocsSection>
+      )}
 
       <DocsSection id="contact" title="Contact">
         <p>

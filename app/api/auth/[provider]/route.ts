@@ -91,6 +91,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ provider: 
   const addressLimited = await rateLimited(req, "auth-email-addr", { max: 3, windowSec: 300, subject: email });
   if (addressLimited) return addressLimited;
 
+  const { hasHumanPass, humanCheckRequired } = await import("@/lib/captcha/server");
+  if (!(await hasHumanPass(req))) {
+    return humanCheckRequired("We couldn't confirm this isn't a bot. Try again, or continue with a passkey.");
+  }
+
   try {
     await sendEmailCode(email);
     return NextResponse.json({ sent: true });

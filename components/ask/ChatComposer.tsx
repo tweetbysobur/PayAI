@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ImagePlus, Loader2, X } from "lucide-react";
+import { CaptchaNote } from "@/components/CaptchaNote";
 import { prepareImage } from "@/lib/ask/visual/prepareImage";
 
 const MAX_ROWS = 8;
@@ -164,6 +165,7 @@ export function ChatComposer({
           Ask PayAI prepares payments for your review — nothing moves until you confirm and sign.
         </p>
       )}
+      <CaptchaNote className="mx-auto mt-1.5 max-w-3xl text-center text-[11px]" />
     </div>
   );
 }

@@ -17,7 +17,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/:path*",
+        // The bot-check frame sets its own, tighter headers (app/captcha/frame).
+        source: "/((?!captcha/frame$).*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
@@ -95,6 +96,7 @@ function contentSecurityPolicy(): string {
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    ...(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ? ["frame-src 'self' https://usepayai.xyz"] : []),
     "object-src 'none'",
     "upgrade-insecure-requests",
   ].join("; ");

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MAX_INPUT_LENGTH, sanitizeInput } from "@/lib/agent/brain";
-import { understand, type ConversationTurn } from "@/lib/ask/intent/classify";
+import { HumanCheckRequired, understand, type ConversationTurn } from "@/lib/ask/intent/classify";
+import { hasHumanPass, humanCheckRequired } from "@/lib/captcha/server";
 import type { Understanding } from "@/lib/ask/intent/types";
 
 /**
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimited(req, "agent");
   if (limited) return limited;
 
-  let body: { text?: string; history?: ConversationTurn[]; pending?: Understanding | null };
+  let body: { text?: string; history?: ConversationTurn[]; pending?: Understanding | null; basic?: boolean };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -42,7 +43,17 @@ export async function POST(req: NextRequest) {
         .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_INPUT_LENGTH) }))
     : [];
 
-  const understanding = await understand(text, history, body.pending ?? null);
+  // Only a message that needs the paid model needs the bot check. `basic` asks
+  // for the built-in parser alone, which costs nothing.
+  let understanding: Understanding;
+  try {
+    understanding = await understand(text, history, body.pending ?? null, {
+      modelAllowed: () => hasHumanPass(req), basic: body.basic === true,
+    });
+  } catch (e) {
+    if (e instanceof HumanCheckRequired) return humanCheckRequired("Bot check needed.");
+    throw e;
+  }
   timing.mark("understand");
   return timing.finish(NextResponse.json(understanding), { kind: understanding.kind });
 }

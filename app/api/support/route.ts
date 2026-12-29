@@ -54,6 +54,11 @@ export async function POST(req: NextRequest) {
   if (!description) return NextResponse.json({ error: "Describe the issue." }, { status: 400 });
   if (description.length > 4000) return NextResponse.json({ error: "Description is too long (4000 characters max)." }, { status: 400 });
 
+  const { hasHumanPass, humanCheckRequired } = await import("@/lib/captcha/server");
+  if (!(await hasHumanPass(req))) {
+    return humanCheckRequired("We couldn't confirm this isn't a bot. Try again, or email us at the address below.");
+  }
+
   const { resolveTenantId } = await import("@/lib/platform/tenant");
   const { createTicket } = await import("@/lib/platform/support");
   const merchantId = await resolveTenantId(req);

@@ -304,7 +304,11 @@ export async function POST(req: NextRequest) {
   // "Send 50 USDC to 0x..." reconstructions) — refining an unambiguous,
   // machine-generated string would just be a second paid model call for
   // an understanding Ask PayAI's semantic layer already reached once.
-  const { intent, source } = await parseIntent(text, { skipLLM: body.skipLLMRefinement === true });
+  // Without the bot-check pass the built-in parser still answers; only the paid
+  // model call is held back.
+  const { hasHumanPass } = await import("@/lib/captcha/server");
+  const skipLLM = body.skipLLMRefinement === true || !(await hasHumanPass(req));
+  const { intent, source } = await parseIntent(text, { skipLLM });
   trace.push({
     step: "intent",
     status: "ok",

@@ -13,6 +13,7 @@ import {
 import { Logo } from "@/components/Logo";
 import { CountUp } from "@/components/ui";
 import { useWalletService } from "@/lib/wallet-service/WalletServiceContext";
+import { CaptchaNote } from "@/components/CaptchaNote";
 import { SignInMark } from "@/components/auth/SignInMark";
 import { FirstRunSteps } from "@/components/onboarding/FirstRunSteps";
 import { inAppBrowserName, prfSupport, suggestedBrowser } from "@/lib/wallet-service/passkeyEnvironment";
@@ -290,6 +291,7 @@ function AuthFlow() {
                   </span>
                 </label>
 
+                {emailAvailable && <CaptchaNote className="mt-3" />}
                 {error && <p className="mt-3 text-center text-xs text-danger">{error}</p>}
               </motion.div>
             )}

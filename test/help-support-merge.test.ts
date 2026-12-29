@@ -92,7 +92,7 @@ describe("every real entry point that used to link straight to /dashboard/suppor
 
 describe("SupportPanel carries the real report/contact/history logic, unchanged", () => {
   it("still submits to /api/support and reads the wallet's own ticket history", () => {
-    expect(panelSrc).toMatch(/fetch\("\/api\/support"/);
+    expect(panelSrc).toMatch(/fetch(?:WithCheck)?\("\/api\/support"/);
     expect(panelSrc).toMatch(/fetch\(`\/api\/support\?wallet=\$\{wallet\.address\}`\)/);
   });
 

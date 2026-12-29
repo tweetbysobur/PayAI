@@ -1330,18 +1330,23 @@ export async function understand(
   text: string,
   history: ConversationTurn[],
   pending: Understanding | null,
+  opts?: { modelAllowed?: () => Promise<boolean>; basic?: boolean },
 ): Promise<Understanding> {
   const routed = await routeRequest(text, pending, history);
   logRouterDecision(routed);
   if (!routed.usesModel) return routed.understanding!;
 
-  if (!modelConfigured()) return routed.fallback;
+  if (!modelConfigured() || opts?.basic) return routed.fallback;
+  if (opts?.modelAllowed && !(await opts.modelAllowed())) throw new HumanCheckRequired();
   try {
     return reconcileSchedule(await understandWithLLM(text, history, pending, routed.fallback), routed.fallback);
   } catch {
     return routed.fallback;
   }
 }
+
+/** A model call was needed and the caller hasn't passed the bot check. */
+export class HumanCheckRequired extends Error {}
 
 const SCHEDULE_KINDS = new Set<AskIntentKind>(["schedule_payment", "recurring_payment"]);
 

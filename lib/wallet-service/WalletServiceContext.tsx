@@ -18,6 +18,7 @@
  * nothing at all in its consumers.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { fetchWithCheck } from "@/lib/captcha/client";
 import { useWallet as useExternalWallet, type WalletState as ExternalWalletState } from "@/lib/wallet/useWallet";
 import { MONAD_CHAIN_ID } from "@/lib/monad/public";
 import { getEmbeddedProvider } from "./registry";
@@ -394,7 +395,7 @@ function useWalletServiceState(): WalletServiceState {
 
   const requestEmailCode = useCallback(async (email: string) => {
     setEmbeddedError(null);
-    const r = await fetch("/api/auth/email", {
+    const r = await fetchWithCheck("/api/auth/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email }),

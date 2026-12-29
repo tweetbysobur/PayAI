@@ -17,6 +17,7 @@
  */
 "use client";
 
+import { fetchWithCheck } from "@/lib/captcha/client";
 import { automationsPaused, MAINTENANCE_ERROR } from "@/lib/automation/maintenance";
 import { scheduleRequestText } from "./scheduleText";
 import { roomLead } from "./roomIntent";
@@ -91,12 +92,15 @@ type AgentApiResponse = Omit<AgentResult, "decision"> & {
 /** Step 1 of every turn — ask the semantic layer what the message means. */
 export async function classifyMessage(text: string, history: ConversationTurn[], pending: Understanding | null, signal?: AbortSignal): Promise<Understanding> {
   try {
-    const r = await fetch("/api/ask/understand", {
+    const init = (basic: boolean): RequestInit => ({
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, history, pending }),
+      body: JSON.stringify({ text, history, pending, ...(basic ? { basic } : {}) }),
       ...(signal ? { signal } : {}),
     });
+    let r = await fetchWithCheck("/api/ask/understand", init(false));
+    // The bot check didn't pass: the built-in parser still answers.
+    if (r.status === 403) r = await fetch("/api/ask/understand", init(true));
     return (await r.json()) as Understanding;
   } catch {
     return { kind: "unclear", outcome: "unclear", reply: "Couldn't reach PayAI just now — try that again in a moment." };

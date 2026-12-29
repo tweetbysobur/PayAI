@@ -13,6 +13,7 @@
  * between multiple saved conversations.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { fetchWithCheck } from "@/lib/captcha/client";
 import { useWalletService as useWallet } from "@/lib/wallet-service/WalletServiceContext";
 import { executeSendPayment } from "@/lib/ask/sendPayment/orchestrator";
 import {
@@ -768,7 +769,7 @@ export function useAskChat(options?: { persist?: boolean }) {
       const form = new FormData();
       form.append("image", image, "upload");
       if (cap) form.append("caption", cap);
-      const r = await fetch("/api/ask/visual", { method: "POST", body: form, credentials: "same-origin" });
+      const r = await fetchWithCheck("/api/ask/visual", { method: "POST", body: form, credentials: "same-origin" });
       res = (await r.json().catch(() => null)) as VisualResponse | null;
       if (!res) res = { ok: false, message: "PayAI couldn't read that image just now. Try again in a moment.", retryable: true };
     } catch {
