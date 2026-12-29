@@ -53,7 +53,7 @@ const LABEL: Record<string, string> = {
 export function useNotifications(walletAddress?: string | null, providerId?: string | null) {
   const [notifications, setNotifications] = useState<NotifItem[]>([]);
   const [unread, setUnread] = useState(0);
-  // Held so the global refresh can trigger the same load the interval does,
+  // Held so the global refresh can trigger this load,
   // without this hook needing to know what triggered it.
   const loadRef = useRef<() => void>(() => {});
   useSyncRefresher(() => loadRef.current());
@@ -164,10 +164,9 @@ export function useNotifications(walletAddress?: string | null, providerId?: str
     }
     loadRef.current = load;
     load();
-    // The interval stays as a floor: notifications are the one surface that
-    // should keep arriving even on a page that registers nothing else.
-    const t = setInterval(load, 20000);
-    return () => { cancelled = true; clearInterval(t); loadRef.current = () => {}; };
+    // No timer here. SyncProvider already runs this load on its own heartbeat,
+    // so a second interval only doubled the requests.
+    return () => { cancelled = true; loadRef.current = () => {}; };
   }, [walletAddress, providerId]);
 
   // Opening the bell marks everything currently shown as read — but keeps it

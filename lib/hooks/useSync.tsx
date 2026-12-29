@@ -41,7 +41,7 @@ interface SyncState {
 const SyncContext = createContext<SyncState | null>(null);
 
 /** How often the dashboard refreshes itself without being asked. */
-const AUTO_SYNC_MS = 20_000;
+const AUTO_SYNC_MS = 60_000;
 
 export function SyncProvider({ children }: { children: ReactNode }) {
   // A ref, not state: registering must not re-render every consumer, and a
