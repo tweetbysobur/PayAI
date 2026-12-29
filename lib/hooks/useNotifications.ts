@@ -175,7 +175,7 @@ export function useNotifications(walletAddress?: string | null, providerId?: str
     loadRef.current = load;
     load();
     // No timer of its own: the dashboard's SyncProvider refreshes this hook
-    // (registered above) every 20 s and on return to the tab. A second timer
+    // (registered above) every 60 s and on return to the tab. A second timer
     // here ran every load twice per cycle.
     return () => { cancelled = true; loadRef.current = () => {}; };
   }, [walletAddress, providerId]);

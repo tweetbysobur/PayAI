@@ -41,13 +41,13 @@ interface SyncState {
 const SyncContext = createContext<SyncState | null>(null);
 
 /** How often the dashboard refreshes itself without being asked. */
-const AUTO_SYNC_MS = 20_000;
+const AUTO_SYNC_MS = 60_000;
 const TX_EVENT = "payai:transaction";
 const TX_FOLLOW_UP_MS = 5_000;
 
 /**
  * Tells the dashboard a transaction just confirmed, so balances, history and
- * notifications refresh now instead of on the next 20 s tick. Fire-and-forget;
+ * notifications refresh now instead of on the next 60 s tick. Fire-and-forget;
  * a no-op outside the browser.
  */
 export function announceTransaction(): void {
